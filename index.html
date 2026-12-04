@@ -178,6 +178,13 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .wrgrid label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--sub)}
 .wrgrid input{border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card);color:var(--ink)}
 .wrfold{display:grid;grid-template-columns:150px 1fr auto;gap:10px;align-items:center;font-size:13.5px;padding:6px 0;border-top:1px solid var(--line)}
+
+.wsSec{border-top:1px solid var(--line);padding:10px 0 12px}.wsSec h4{margin:0 0 8px;font-size:13.5px;color:var(--accent)}
+.wsTbl{width:100%;border-collapse:collapse;font-size:13px;margin:4px 0 8px}.wsTbl th{text-align:left;font-weight:500;color:var(--sub);padding:4px}
+.wsTbl td{padding:3px 4px}.wsTbl input,.wsTbl select{width:100%;border:1px solid var(--line2);border-radius:6px;padding:5px 7px;background:var(--card);color:var(--ink)}
+.wsTbl .x{border:0;background:none;color:var(--danger);cursor:pointer;font-size:16px}
+.wsTbl select{min-width:110px}
+.wrgrid select{border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card);color:var(--ink)}
 </style>
 </head>
 <body>
@@ -279,7 +286,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 <div class="dialog" id="wrDlg"><div class="box" style="max-width:720px;max-height:92vh;overflow:auto">
   <h3 style="margin:0 0 4px;font-size:16px">Weekly report</h3>
   <p class="days" style="margin:0 0 12px">Makes one PowerPoint: NPI &amp; MP summary, IQC status, JS stock slides and the CA issue slides. Files are read from your computer only.</p>
-  <div id="wrSetMsg" style="font-size:13px;margin-bottom:10px"></div><input type="file" id="wrSetIn" accept=".json,application/json" class="hidden">
+  <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px"><div id="wrSetMsg" style="font-size:13px"></div><button class="btn small" id="wrSetBtn">Settings</button></div><input type="file" id="wrSetIn" accept=".json,application/json" class="hidden">
   <div class="wrgrid">
     <label>Report week<input id="wrWeek" type="number" min="1" max="53"></label>
     <label>IQC folder week<input id="wrIqcWeek" type="number" min="1" max="53"></label>
@@ -303,6 +310,45 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
     <div style="display:flex;justify-content:flex-end;margin:6px 0 10px"><button class="btn small" id="wrCopy">Copy</button></div>
     <h4 style="margin:0 0 6px;font-size:14px">Check list</h4><ul id="wrChecks" style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;list-style:none"></ul>
   </div>
+</div></div>
+<div class="dialog" id="wsDlg" style="z-index:22"><div class="box" style="max-width:820px;max-height:92vh;overflow:auto">
+  <h3 style="margin:0 0 4px;font-size:16px">Weekly report settings</h3>
+  <p class="days" style="margin:0 0 12px">Saved as weekly_settings.json in your tracker folder. Only people with your tracker folder see these.</p>
+  <div class="wsSec"><h4>General</h4><div class="wrgrid">
+    <label>Company name on slides<input id="ws_company"></label>
+    <label>Site code (used in "CA LRR")<input id="ws_site"></label></div></div>
+  <div class="wsSec"><h4>IQC</h4><div class="wrgrid">
+    <label>Week folder name<input id="ws_folder" placeholder="WK {week}"></label>
+    <label>CA LRR target (%)<input id="ws_caTarget" type="number" step="any"></label>
+    <label>Weeks before IQC week<input id="ws_before" type="number" min="0"></label>
+    <label>Future weeks after<input id="ws_after" type="number" min="0"></label></div>
+    <table class="wsTbl"><thead><tr><th>Project name</th><th>File name contains</th><th>Type</th><th>Sheet</th><th>Target % (raw)</th><th></th></tr></thead><tbody id="ws_projects"></tbody></table>
+    <button class="btn small" id="ws_addProject">+ Add project</button>
+    <p class="days" style="margin:6px 0 0">Type "summary" = sheet with the ITEMS table. "raw" = list of lots with WK and INSPECTION RESULT columns. Use {year} in the file word to fill in the year.</p></div>
+  <div class="wsSec"><h4>NPI</h4><div class="wrgrid">
+    <label>NPI 1 project (LRR from IQC)<select id="ws_npi1"></select></label>
+    <label>NPI 1 name in sentence<input id="ws_npi1Label"></label>
+    <label>NPI 2 name in sentence<input id="ws_npi2Label"></label>
+    <label>NPI 2 card title<input id="ws_npi2Title"></label>
+    <label style="grid-column:span 2">NPI 2 box label on this website<input id="ws_npi2Input"></label></div></div>
+  <div class="wsSec"><h4>JS stock</h4><div class="wrgrid">
+    <label>File name contains<input id="ws_jsWord"></label>
+    <label>Sheet name<input id="ws_jsSheet"></label>
+    <label>Old = more than (days)<input id="ws_oldDays" type="number"></label>
+    <label>High amount from ($)<input id="ws_high" type="number"></label></div>
+    <table class="wsTbl"><thead><tr><th>Plant code</th><th>BU name</th><th></th></tr></thead><tbody id="ws_plants"></tbody></table>
+    <button class="btn small" id="ws_addPlant">+ Add plant</button></div>
+  <div class="wsSec"><h4>Slide 1 colors</h4><div class="wrgrid">
+    <label>NPI 1 LRR target (%)<input id="ws_cpT" type="number" step="any"></label>
+    <label>Incoming LRR target (%)<input id="ws_inT" type="number" step="any"></label>
+    <label>VLRR target (%)<input id="ws_vlT" type="number" step="any"></label>
+    <label>NPI 2 yellow from (lots)<input id="ws_a19Y" type="number"></label>
+    <label>NPI 2 red from (lots)<input id="ws_a19R" type="number"></label></div></div>
+  <details class="wsSec"><summary style="cursor:pointer;font-size:13px;color:var(--sub)">Advanced: edit the settings file text</summary>
+    <textarea id="ws_json" spellcheck="false" style="width:100%;min-height:220px;margin-top:8px;font:12px/1.45 'IBM Plex Mono',monospace;border:1px solid var(--line2);border-radius:8px;padding:8px;background:var(--card);color:var(--ink)"></textarea>
+    <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn small" id="ws_applyJson">Use this text</button></div></details>
+  <p class="err" id="wsErr" style="margin:8px 0"></p>
+  <div class="row"><button class="btn" id="wsCancel">Cancel</button><button class="btn primary" id="wsSave">Save settings</button></div>
 </div></div>
 <div class="msg" id="msg"></div>
 <div class="lb" id="lb"><img id="lbImg" alt="Issue photo, enlarged"></div>
@@ -1761,6 +1807,51 @@ $("wrGo").onclick=async()=>{
 };
 $("wrCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("wrSummary").value);toast("Summary copied")}catch(e){$("wrSummary").select();document.execCommand("copy");toast("Summary copied")}};
 
+
+/* ---------- settings editor ---------- */
+let wsDraft=null;
+function wsNum(id){const v=$(id).value.trim();return v===""?null:+v}
+function wsProjRow(p={}){const tr=document.createElement("tr");
+  tr.innerHTML=`<td><input data-k="name" value="${esc(p.name||"")}"></td><td><input data-k="match" value="${esc(p.match||"")}"></td>
+   <td><select data-k="type"><option value="summary"${p.type!=="raw"?" selected":""}>summary</option><option value="raw"${p.type==="raw"?" selected":""}>raw</option></select></td>
+   <td><input data-k="sheet" value="${esc(p.sheet??"")}" placeholder="first / all sheets"></td><td><input data-k="target" type="number" step="any" value="${p.target??""}"></td>
+   <td><button class="x" type="button" aria-label="Remove project">×</button></td>`;
+  tr.querySelector(".x").onclick=()=>{tr.remove();wsFillNpi1()};tr.querySelector('[data-k="name"]').oninput=wsFillNpi1;$("ws_projects").appendChild(tr)}
+function wsPlantRow(code="",bu=""){const tr=document.createElement("tr");tr.innerHTML=`<td><input data-k="code" value="${esc(code)}"></td><td><input data-k="bu" value="${esc(bu)}"></td><td><button class="x" type="button" aria-label="Remove plant">×</button></td>`;
+  tr.querySelector(".x").onclick=()=>tr.remove();$("ws_plants").appendChild(tr)}
+function wsFillNpi1(){const cur=$("ws_npi1").value||(wsDraft&&wsDraft.npi1.project);const names=[...$("ws_projects").querySelectorAll('[data-k="name"]')].map(i=>i.value.trim()).filter(Boolean);
+  $("ws_npi1").innerHTML=`<option value="">(none)</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("")}
+function wsFill(S){wsDraft=S;
+  $("ws_company").value=S.companyLabel||"";$("ws_site").value=S.site||"";$("ws_folder").value=S.iqc.folderPattern||"";$("ws_caTarget").value=S.iqc.caTarget??"";
+  $("ws_before").value=S.iqc.weeksBefore??7;$("ws_after").value=S.iqc.weeksAfter??3;
+  $("ws_projects").innerHTML="";(S.iqc.projects||[]).forEach(wsProjRow);if(!(S.iqc.projects||[]).length)wsProjRow();wsFillNpi1();$("ws_npi1").value=S.npi1.project||"";
+  $("ws_npi1Label").value=S.npi1.label||"";$("ws_npi2Label").value=S.npi2.label||"";$("ws_npi2Title").value=S.npi2.title||"";$("ws_npi2Input").value=S.npi2.inputLabel||"";
+  $("ws_jsWord").value=S.js.nameWord||"";$("ws_jsSheet").value=S.js.sheet??"";$("ws_oldDays").value=S.js.oldDays??90;$("ws_high").value=S.js.highAmount??"";
+  $("ws_plants").innerHTML="";const pl=Object.entries(S.js.plantToBu||{});pl.forEach(([c,b])=>wsPlantRow(c,b));if(!pl.length)wsPlantRow();
+  const T=S.slide1;$("ws_cpT").value=T.cpLrrTarget;$("ws_inT").value=T.incomingLrrTarget;$("ws_vlT").value=T.vlrrTarget;$("ws_a19Y").value=T.a19RejectYellow;$("ws_a19R").value=T.a19RejectRed;
+  $("ws_json").value=JSON.stringify(wsCollect(),null,2);$("wsErr").textContent=""}
+function wsCollect(){const S=JSON.parse(JSON.stringify(wsDraft||WR_DEFAULTS));
+  S.companyLabel=$("ws_company").value.trim();S.site=$("ws_site").value.trim()||"CA";S.iqc.folderPattern=$("ws_folder").value.trim()||"WK {week}";S.iqc.caTarget=wsNum("ws_caTarget");
+  S.iqc.weeksBefore=wsNum("ws_before")??7;S.iqc.weeksAfter=wsNum("ws_after")??3;
+  S.iqc.projects=[...$("ws_projects").querySelectorAll("tr")].map(tr=>{const g=k=>tr.querySelector(`[data-k="${k}"]`).value.trim();const p={name:g("name"),match:g("match")||g("name"),type:g("type"),sheet:g("sheet")||null};
+    if(p.type==="raw"){const t=g("target");p.target=t===""?null:+t}return p}).filter(p=>p.name);
+  S.npi1={project:$("ws_npi1").value,label:$("ws_npi1Label").value.trim()};
+  S.npi2={label:$("ws_npi2Label").value.trim()||"NPI 2 projects",title:$("ws_npi2Title").value.trim()||"NPI 2 Projects",inputLabel:$("ws_npi2Input").value.trim()};
+  S.js.nameWord=$("ws_jsWord").value.trim();S.js.sheet=$("ws_jsSheet").value.trim()||0;S.js.oldDays=wsNum("ws_oldDays")??90;S.js.highAmount=wsNum("ws_high");
+  S.js.plantToBu={};[...$("ws_plants").querySelectorAll("tr")].forEach(tr=>{const c=tr.querySelector('[data-k="code"]').value.trim(),b=tr.querySelector('[data-k="bu"]').value.trim();if(c&&b)S.js.plantToBu[c]=b});
+  const T=S.slide1;T.cpLrrTarget=wsNum("ws_cpT")??0.5;T.incomingLrrTarget=wsNum("ws_inT")??0.5;T.vlrrTarget=wsNum("ws_vlT")??0.5;T.a19RejectYellow=wsNum("ws_a19Y")??1;T.a19RejectRed=wsNum("ws_a19R")??3;
+  return S}
+$("wrSetBtn").onclick=()=>{if(!dirH){$("wrErr").textContent="Connect your tracker folder first.";return}wsFill(wrS||wrMerge(WR_DEFAULTS,{}));$("wsDlg").classList.add("open")};
+$("wsCancel").onclick=()=>$("wsDlg").classList.remove("open");
+$("ws_addProject").onclick=()=>{wsProjRow();wsFillNpi1()};$("ws_addPlant").onclick=()=>wsPlantRow();
+$("ws_applyJson").onclick=()=>{try{wsFill(wrMerge(WR_DEFAULTS,JSON.parse($("ws_json").value)))}catch(e){$("wsErr").textContent="The text has a typing error: "+e.message}};
+document.querySelector("#wsDlg details").addEventListener("toggle",e=>{if(e.target.open)$("ws_json").value=JSON.stringify(wsCollect(),null,2)});
+$("wsSave").onclick=async()=>{const S=wsCollect();
+  if(!S.iqc.projects.length){$("wsErr").textContent="Add at least one IQC project.";return}
+  if(!Object.keys(S.js.plantToBu).length){$("wsErr").textContent="Add at least one plant code and BU name.";return}
+  try{const h=await dirH.getFileHandle("weekly_settings.json",{create:true});const w=await h.createWritable();await w.write(JSON.stringify(S,null,2));await w.close();
+    wrS=wrMerge(WR_DEFAULTS,S);$("wsDlg").classList.remove("open");toast("Settings saved");wrOpen()}
+  catch(e){$("wsErr").textContent="Couldn't save to your tracker folder. Close the file if it's open, then try again."}};
 </script>
 </body>
 </html>
