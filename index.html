@@ -173,6 +173,11 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .guide{background:var(--bg);border-radius:10px;padding:14px 16px;margin:0 0 18px}
 .guide h3{font-size:14px;margin:0 0 6px;color:var(--accent)}.guide h3+ol,.guide h3+p{margin-top:0}
 .guide ol{color:var(--ink);padding-left:20px;margin:0 0 12px}.guide li{margin-bottom:6px}
+
+.wrgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:12px}
+.wrgrid label{display:flex;flex-direction:column;gap:4px;font-size:12.5px;color:var(--sub)}
+.wrgrid input{border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card);color:var(--ink)}
+.wrfold{display:grid;grid-template-columns:150px 1fr auto;gap:10px;align-items:center;font-size:13.5px;padding:6px 0;border-top:1px solid var(--line)}
 </style>
 </head>
 <body>
@@ -209,6 +214,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
       <button class="btn hidden" id="retryBtn" style="color:var(--danger)">Retry save</button>
       <button class="btn" id="expBtn">Export slides</button>
       <button class="btn" id="txtBtn">Text summary</button>
+      <button class="btn" id="wrBtn">Weekly report</button>
       <button class="btn" id="reloadBtn">Reload from Excel</button>
       <button class="btn" id="changeBtn">Change folder</button>
     </div>
@@ -269,6 +275,34 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
   <textarea id="txtOut" style="width:100%;min-height:300px;border:1px solid var(--line2);border-radius:8px;padding:10px;font:13px/1.55 inherit;background:var(--card)" aria-label="Summary text"></textarea>
   <p class="days" style="margin:6px 0 12px">One sentence per issue. You can edit the text here before copying.</p>
   <div class="row"><span class="err" id="txtMsg" style="margin-right:auto;align-self:center"></span><button class="btn" id="txtClose">Close</button><button class="btn" id="txtDl">Download .txt</button><button class="btn primary" id="txtCopy">Copy</button></div>
+</div></div>
+<div class="dialog" id="wrDlg"><div class="box" style="max-width:720px;max-height:92vh;overflow:auto">
+  <h3 style="margin:0 0 4px;font-size:16px">Weekly report</h3>
+  <p class="days" style="margin:0 0 12px">Makes one PowerPoint: NPI &amp; MP summary, IQC status, JS stock slides and the CA issue slides. Files are read from your computer only.</p>
+  <div id="wrSetMsg" style="font-size:13px;margin-bottom:10px"></div><input type="file" id="wrSetIn" accept=".json,application/json" class="hidden">
+  <div class="wrgrid">
+    <label>Report week<input id="wrWeek" type="number" min="1" max="53"></label>
+    <label>IQC folder week<input id="wrIqcWeek" type="number" min="1" max="53"></label>
+    <label>JS file week<input id="wrJsWeek" type="number" min="1" max="53"></label>
+    <label>IQC chart week <span class="days">(blank = latest)</span><input id="wrShowWeek" type="number" min="1" max="53"></label>
+  </div>
+  <div class="wrfold"><span>IQC reports folder</span><span id="wrDir_iqc"></span><button class="btn small" data-pick="iqc">Choose…</button></div>
+  <div class="wrfold"><span>JS stock folder</span><span id="wrDir_js"></span><button class="btn small" data-pick="js">Choose…</button></div>
+  <p class="days" style="margin:2px 0 12px">IQC: pick the folder that holds the weekly folders (for example "WK 47"), or the week folder itself. JS: pick the folder with the JS_Week files. Both are remembered.</p>
+  <div class="wrgrid">
+    <label>NPI 2 reject lots this week<input id="wrNpi2" type="number" min="0" value="0"></label>
+    <label>Line VLRR (%)<input id="wrVlrr" type="number" min="0" step="any" value="0"></label>
+    <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
+  </div>
+  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (all open issues) after the 4 slides</label>
+  <p class="err" id="wrErr" style="margin:0 0 10px"></p>
+  <div class="row"><button class="btn" id="wrClose">Close</button><button class="btn primary" id="wrGo">Make weekly report</button></div>
+  <div id="wrOut" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
+    <h4 style="margin:0 0 6px;font-size:14px">Summary paragraph</h4>
+    <textarea id="wrSummary" style="width:100%;min-height:110px;border:1px solid var(--line2);border-radius:8px;padding:8px;background:var(--card);font:13px/1.5 inherit"></textarea>
+    <div style="display:flex;justify-content:flex-end;margin:6px 0 10px"><button class="btn small" id="wrCopy">Copy</button></div>
+    <h4 style="margin:0 0 6px;font-size:14px">Check list</h4><ul id="wrChecks" style="margin:0;padding-left:18px;font-size:13px;line-height:1.6;list-style:none"></ul>
+  </div>
 </div></div>
 <div class="msg" id="msg"></div>
 <div class="lb" id="lb"><img id="lbImg" alt="Issue photo, enlarged"></div>
@@ -829,8 +863,8 @@ function splitRC(t){t=String(t||"").trim();if(!t)return ["",""];
 function statusLines(i,n){return String(i.timeline||"").split("\n").map(s=>s.trim()).filter(Boolean).slice(-n).reverse().map(l=>{const m=l.match(/^(\S*\d\S*)\s+(.*)$/);return m?[m[1],m[2]]:["",l]})}
 function isoWeek(d=new Date()){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
 
-function buildDeck(PG,list,opts,assets){
-  const pres=new PG();pres.layout="LAYOUT_16x9";pres.title="CA issue report "+opts.week;
+function buildDeck(PG,list,opts,assets){const pres=new PG();pres.layout="LAYOUT_16x9";pres.title="CA issue report "+opts.week;addIssueSlides(pres,list,opts,assets);return pres}
+function addIssueSlides(pres,list,opts,assets){
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",RED="A32D2D",F="Calibri";
   const ACT={Us:["DCE8F7","0C447C"],Supplier:["FDEBD9","8A3415"],Customer:["ECE9FC","3C3489"],"":["E4F1D6","27500A"]};
   const tb=(s,t,o)=>s.addText(t,Object.assign({fontFace:F,margin:0,isTextBox:true},o));
@@ -988,6 +1022,732 @@ async function checkForChanges(){
 setInterval(checkForChanges,30000);
 window.addEventListener("focus",()=>setTimeout(checkForChanges,500));
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(checkForChanges,500)});
+
+/* ================= Weekly report: shared helpers (Python-compatible) ================= */
+const WR_DEFAULTS={
+  companyLabel:"",
+  site:"CA",                                   // used in sentences: "CA's incoming materials", "CA LRR"
+  iqc:{folderPattern:"WK {week}",year:null,weekStart:40,weekEnd:50,showWeek:null,highlightWeek:null,showFutureZero:true,
+       caTarget:0.5,commonTarget:null,rateAxisMax:null,
+       labels:{inLots:"INCOMING LOTS",rejLot:"REJECT LOT",rejRate:"REJECT RATE",rejTarget:"REJECT TARGET"},
+       colWeek:"WK",colResult:"INSPECTION RESULT",projects:[]},
+  npi1:{project:"",label:""},
+  npi2:{label:"NPI 2 projects",title:"NPI 2 Projects"},
+  js:{nameWord:"JS",sheet:"Sheet1",
+      cols:{type:"TRANS_TYPE",plant:"PLANT",amt:"TTL_AMT",part:"PARTS_NO",supp:"SUPPLIER_CODE",qty:"QTY",reason:"REJECT_REASON",
+            desc:"DESCRP",action:"ACTION_SOLUTION",inv:"INV_NO",date:"ACT_UPDT"},
+      plantToBu:{},topN:5,driverN:5,topSmall:5,oldestN:5,priorityTop:3,balanceShare:0.3,soonDays:14,oldDays:90,highAmount:5000,
+      flatPct:0.02,paraTop:3,noActionText:"No action recorded",lastListLabel:null},
+  slide1:{cpLrrTarget:0.5,incomingLrrTarget:0.5,vlrrTarget:0.5,rejectLotYellow:3,rejectLotRed:5,a19RejectYellow:1,a19RejectRed:3,
+          jsDropGreen:10,jsItemsGreen:3,jsFlatPct:1,jsFlatAmount:1000,shortenJs:true,sitePattern:"\\b(CA\\d+)\\b",
+          titles:{cp:"{npi1} Incoming Abnormality",quality:"Incoming & Line Quality",js:"JS Inventory Update"}}
+};
+function wrMerge(a,b){const o=Array.isArray(a)?[...a]:{...a};for(const k in (b||{})){const v=b[k];o[k]=(v&&typeof v==="object"&&!Array.isArray(v)&&a&&typeof a[k]==="object"&&!Array.isArray(a[k]))?wrMerge(a[k],v):v}return o}
+
+/* Python-like rounding/formatting */
+function pyRound(x,n=0){const m=Math.pow(10,n),v=x*m,f=Math.floor(v),d=v-f;let r;if(Math.abs(d-0.5)<1e-9)r=(f%2===0)?f:f+1;else r=Math.round(v);return r/m}
+const isNum=v=>typeof v==="number"&&!Number.isNaN(v);
+const isNA=v=>v===null||v===undefined||(typeof v==="number"&&Number.isNaN(v));
+function pyFixed(x,dec){const r=pyRound(x,dec);return (Object.is(r,-0)?0:r).toFixed(dec)}
+function fmtComma(n,dec=0){const r=pyRound(n,dec);const neg=r<0;const s=Math.abs(r).toFixed(dec);const [i,f]=s.split(".");return (neg?"-":"")+i.replace(/\B(?=(\d{3})+(?!\d))/g,",")+(f?"."+f:"")}
+function fmtSigned(n){const r=pyRound(n);return (r>=0?"+":"")+fmtComma(r)}            // {:+,}
+function fmtPct(x,dec=0,plus=false){const v=x*100,r=pyRound(v,dec),neg=x<0&&!(r===0&&!plus);return (x<0?"-":(plus?"+":""))+Math.abs(r).toFixed(dec)+"%"}
+function fmtG(v){return String(+v)}
+const _fmt=v=>"$"+fmtComma(pyRound(v));
+const _sd=v=>{v=pyRound(v);return (v>0?"+":(v<0?"-":"+"))+"$"+fmtComma(Math.abs(v))};
+const norm=t=>String(t??"").replace(/\s+/g," ").trim().toUpperCase();
+const nanStr=v=>isNA(v)?"":String(v);
+
+/* Read a sheet as a grid like pandas header=None: numbers, strings, Date (local), null */
+function wrReadBook(buf,name){return XLSX.read(buf,{type:"array",cellNF:true,cellDates:false,...(/\.csv$/i.test(name||"")?{raw:true}:{})})}
+function wrCell(c){
+  if(!c||c.t==="z"||c.v===undefined||c.v===null)return null;
+  if(c.t==="n"){if(c.z&&XLSX.SSF.is_date(c.z)){const p=XLSX.SSF.parse_date_code(c.v);if(p)return new Date(p.y,p.m-1,p.d,p.H||0,p.M||0,Math.floor(p.S||0))}return c.v}
+  if(c.t==="d")return c.v instanceof Date?c.v:new Date(c.v);
+  if(c.t==="b")return c.v;
+  if(c.t==="e")return null;
+  const s=String(c.v);return s===""?null:s;
+}
+function wrGrid(ws){
+  if(!ws||!ws["!ref"])return [];
+  const r=XLSX.utils.decode_range(ws["!ref"]);const out=[];
+  for(let R=0;R<=r.e.r;R++){const row=[];for(let C=0;C<=r.e.c;C++){row.push(wrCell(ws[XLSX.utils.encode_cell({r:R,c:C})]))}out.push(row)}
+  // pandas drops fully empty leading columns/rows? (no: header=None keeps them from A1) - keep as is
+  return out;
+}
+function wrSheet(wb,sheet){if(sheet===null||sheet===undefined||sheet==="")return wb.Sheets[wb.SheetNames[0]];if(typeof sheet==="number")return wb.Sheets[wb.SheetNames[sheet]];if(!wb.Sheets[sheet])throw new Error(`Worksheet named '${sheet}' not found`);return wb.Sheets[sheet]}
+function wrRecords(ws){ // like pandas read_excel with header row 0
+  const g=wrGrid(ws);if(!g.length)return [];
+  const hdr=g[0].map((h,i)=>h===null?`Unnamed: ${i}`:(h instanceof Date?h.toISOString():String(h)));
+  return g.slice(1).filter(r=>r.some(v=>v!==null)).map(r=>{const o={};hdr.forEach((h,i)=>{if(!(h in o))o[h]=r[i]===undefined?null:r[i]});return o});
+}
+function toDateLike(v){ // pandas.to_datetime(errors="coerce")
+  if(v instanceof Date)return isNaN(v)?null:v;
+  if(isNum(v)){return (v>20000&&v<80000)?(()=>{const p=XLSX.SSF.parse_date_code(v);return new Date(p.y,p.m-1,p.d)})():null}
+  if(typeof v==="string"){const s=v.trim();if(!s)return null;let m=s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);if(m)return new Date(+m[1],+m[2]-1,+m[3]);
+    m=s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4})/);if(m)return new Date(+m[3],+m[1]-1,+m[2]);const t=Date.parse(s);return isNaN(t)?null:new Date(t)}
+  return null;
+}
+const dayNum=d=>Math.round(new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTime()/864e5-(new Date(d.getFullYear(),d.getMonth(),d.getDate()).getTimezoneOffset()/1440)*0);
+function daysBetween(a,b){const A=Date.UTC(a.getFullYear(),a.getMonth(),a.getDate()),B=Date.UTC(b.getFullYear(),b.getMonth(),b.getDate());return Math.round((B-A)/864e5)}
+/* stable n-largest / n-smallest like pandas keep="first" */
+function nlargest(rows,n,key){return rows.map((r,i)=>[r,i]).filter(([r])=>!isNA(key(r))).sort((a,b)=>key(b[0])-key(a[0])||a[1]-b[1]).slice(0,n).map(x=>x[0])}
+function nsmallest(rows,n,key){return rows.map((r,i)=>[r,i]).filter(([r])=>!isNA(key(r))).sort((a,b)=>key(a[0])-key(b[0])||a[1]-b[1]).slice(0,n).map(x=>x[0])}
+const sum=(rows,key)=>rows.reduce((s,r)=>{const v=key(r);return s+(isNA(v)?0:v)},0);
+const pyCmp=(a,b)=>a<b?-1:a>b?1:0;
+
+/* ================= IQC ================= */
+function weekNumber(v){
+  if(isNA(v))return null;
+  if(typeof v==="number")return Math.trunc(v);
+  if(v instanceof Date)return null;
+  const nums=String(v).match(/\d+/g);if(!nums)return null;const n=parseInt(nums[nums.length-1],10);return (n>=1&&n<=53)?n:null;
+}
+function toPercent(v){
+  if(isNA(v))return null;
+  if(typeof v==="string"){const s=v.trim().replace(/,/g,"");if(["","-","N/A","NA","#DIV/0!"].includes(s))return null;const has=s.endsWith("%");const f=parseFloat(s.replace(/%+$/,""));if(isNaN(f)||!/^[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?%*$/i.test(s))return null;return has?f:(f<=1?f*100:f)}
+  if(typeof v==="boolean")v=+v;if(v instanceof Date)return null;
+  const f=+v;return f<=1?f*100:f;
+}
+function toNumber(v){if(isNA(v))return null;if(v instanceof Date)return null;const f=parseFloat(String(v).replace(/,/g,""));return (isNaN(f)||!/^\s*[-+]?(\d+\.?\d*|\.\d+)(e[-+]?\d+)?\s*$/i.test(String(v).replace(/,/g,"")))?null:f}
+function iqcEmpty(weeks){const o={};for(const k of ["in_lots","rej_lot","rate","target"]){o[k]={};weeks.forEach(w=>o[k][w]=null)}return o}
+function readSummary(wb,sheet,cfg,weeks,year){
+  const g=wrGrid(wrSheet(wb,sheet));let pos=null;
+  for(let r=0;r<g.length&&!pos;r++)for(let c=0;c<g[r].length;c++){if(norm(g[r][c])==="ITEMS"){pos=[r,c];break}}
+  if(!pos)throw new Error("'ITEMS' not found on the sheet");
+  const [hr,lc]=pos,weekCols={},weekYears={};const ncol=Math.max(...g.map(r=>r.length));
+  for(let c=lc+1;c<ncol;c++){
+    const cell=g[hr][c];if(typeof cell==="string"&&!/W/i.test(cell))continue;
+    const w=weekNumber(cell);if(!weeks.includes(w))continue;
+    const ds=[hr-1,hr-2].filter(r=>r>=0).map(r=>{const v=g[r][c];if(v instanceof Date)return v;if(isNum(v))return new Date(1970,0,1);return typeof v==="string"?toDateLike(v):null}).filter(Boolean);
+    const cy=ds.length?Math.max(...ds.map(d=>d.getFullYear())):null;
+    if(cy!==null){if(cy===year){weekCols[w]=c;weekYears[w]=cy}}
+    else if(weekYears[w]===undefined||weekYears[w]===null)weekCols[w]=c;
+  }
+  if(!Object.keys(weekCols).length)throw new Error(`No WK${weeks[0]}-WK${weeks[weeks.length-1]} columns for ${year}`);
+  const L=cfg.labels,wanted={[norm(L.inLots)]:"in_lots",[norm(L.rejLot)]:"rej_lot",[norm(L.rejRate)]:"rate",[norm(L.rejTarget)]:"target"};
+  const res=iqcEmpty(weeks),found=new Set();
+  for(let r=hr+1;r<g.length;r++){const key=wanted[norm(g[r][lc])];if(!key||found.has(key))continue;found.add(key);
+    for(const w in weekCols){const v=g[r][weekCols[w]];res[key][w]=(key==="rate"||key==="target")?toPercent(v):toNumber(v)}}
+  const missing=Object.values(wanted).filter(k=>!found.has(k));
+  weeks.forEach(w=>{if(!res.in_lots[w]){for(const k in res)res[k][w]=null}});
+  weeks.forEach(w=>{const lots=res.in_lots[w],rej=res.rej_lot[w];if(res.rate[w]===null&&lots)res.rate[w]=(rej||0)/lots*100});
+  return {res,missing};
+}
+function readRaw(wb,sheet,cfg,weeks,target){
+  const names=sheet?[sheet]:wb.SheetNames;
+  for(const sh of names){const g=wrGrid(wrSheet(wb,sh));
+    for(let r=0;r<Math.min(30,g.length);r++){const cells=g[r].map(norm);
+      if(cells.includes(norm(cfg.colWeek))&&cells.includes(norm(cfg.colResult))){
+        const iw=cells.indexOf(norm(cfg.colWeek)),ir=cells.indexOf(norm(cfg.colResult));const res=iqcEmpty(weeks);
+        const data=g.slice(r+1).map(row=>({w:weekNumber(row[iw]===undefined?null:row[iw]),res:isNA(row[ir])?"":norm(row[ir])})).filter(d=>d.res!=="");
+        weeks.forEach(w=>{const sub=data.filter(d=>d.w===w);if(!sub.length)return;const rej=sub.filter(d=>d.res.startsWith("REJ")).length;
+          res.in_lots[w]=sub.length;res.rej_lot[w]=rej;res.rate[w]=rej/sub.length*100});
+        weeks.forEach(w=>{if(res.in_lots[w]!==null)res.target[w]=target});
+        return {res,missing:[]};
+      }}}
+  throw new Error(`Columns '${cfg.colWeek}' and '${cfg.colResult}' not found`);
+}
+
+/* ================= JS stock: calculations + sentences (port of JS_Stock.py) ================= */
+function jsPrepare(rows,J,today){
+  const C=J.cols,out=[];
+  rows.forEach((r,i)=>{
+    if(String(r[C.type]===null||r[C.type]===undefined?"nan":r[C.type]).trim().toUpperCase()!=="IN")return;
+    const pn=toNumber(r[C.plant]);if(pn===null||!Number.isInteger(pn))return;
+    const bu=J.plantToBu[String(pn)];if(!bu)return;
+    const amt=toNumber(r[C.amt]);const d=toDateLike(r[C.date]);
+    out.push({_i:i,BU:bu,amt:amt===null?0:amt,part:r[C.part],supp:r[C.supp],qty:(C.qty in r)?toNumber(r[C.qty]):null,
+      reason:r[C.reason],desc:C.desc?r[C.desc]:null,action:r[C.action],inv:r[C.inv],DAYS:d?daysBetween(d,today):null});
+  });
+  out.hasQty=rows.length?(C.qty in rows[0]):true;out.hasAction=rows.length?(C.action in rows[0]):true;out.hasInv=rows.length?(C.inv in rows[0]):true;
+  return out;
+}
+const bus=J=>Object.values(J.plantToBu);
+function jsTable1(df,J){const t={};bus(J).forEach(b=>{const g=df.filter(r=>r.BU===b);t[b]={ITEM_COUNT:g.length,AMOUNT:sum(g,r=>r.amt)}});return t}
+function jsT1(cur,last,J){const a=jsTable1(cur,J),b=jsTable1(last,J),t={};
+  bus(J).forEach(bu=>{const ch=a[bu].AMOUNT-b[bu].AMOUNT;t[bu]={ITEM_COUNT:a[bu].ITEM_COUNT,LAST_ITEM_COUNT:b[bu].ITEM_COUNT,AMOUNT:pyRound(a[bu].AMOUNT),LAST_AMOUNT:pyRound(b[bu].AMOUNT),INVENTORY_CHANGE:pyRound(ch)}});return t}
+const keyCmp=(a,b)=>(typeof a==="number"&&typeof b==="number")?a-b:pyCmp(String(a),String(b));
+function firstNN(arr){for(const v of arr)if(!isNA(v))return v;return null}
+function mode0(arr){const c=new Map();arr.filter(v=>!isNA(v)).forEach(v=>c.set(v,(c.get(v)||0)+1));if(!c.size)return "";const mx=Math.max(...c.values());return [...c.entries()].filter(e=>e[1]===mx).map(e=>e[0]).sort(keyCmp)[0]}
+function jsSnapshot(df){
+  const m=new Map();df.forEach(r=>{if(isNA(r.part))return;const k=r.BU+"\u0001"+String(r.part);if(!m.has(k))m.set(k,{BU:r.BU,PART_NO:r.part,rows:[]});m.get(k).rows.push(r)});
+  return [...m.values()].sort((a,b)=>pyCmp(a.BU,b.BU)||keyCmp(a.PART_NO,b.PART_NO)).map(g=>({BU:g.BU,PART_NO:g.PART_NO,AMOUNT:sum(g.rows,r=>r.amt),QTY:sum(g.rows,r=>r.qty),
+    ITEMS:g.rows.length,NO_PRICE:g.rows.filter(r=>r.amt===0).length,SUPPLIER:firstNN(g.rows.map(r=>r.supp)),REJECT_REASON:mode0(g.rows.map(r=>r.reason)),DESCRIPTION:firstNN(g.rows.map(r=>r.desc))}));
+}
+function jsDrivers(cur,last){
+  const m=new Map();const key=r=>r.BU+"\u0001"+String(r.PART_NO);
+  cur.forEach(r=>m.set(key(r),{BU:r.BU,PART_NO:r.PART_NO,c:r,l:null}));
+  last.forEach(r=>{const k=key(r);if(m.has(k))m.get(k).l=r;else m.set(k,{BU:r.BU,PART_NO:r.PART_NO,c:null,l:r})});
+  return [...m.values()].sort((a,b)=>pyCmp(a.BU,b.BU)||keyCmp(a.PART_NO,b.PART_NO)).map(({BU,PART_NO,c,l})=>{
+    const g=(o,k,d=0)=>o?(isNA(o[k])?d:o[k]):d;
+    const fs=k=>{const a=c?c[k]:null,b=l?l[k]:null;return !isNA(a)?a:(!isNA(b)?b:"")};
+    const r={BU,PART_NO,AMOUNT:g(c,"AMOUNT"),QTY:g(c,"QTY"),ITEMS:g(c,"ITEMS"),NO_PRICE:g(c,"NO_PRICE"),
+      AMOUNT_LAST:g(l,"AMOUNT"),QTY_LAST:g(l,"QTY"),ITEMS_LAST:g(l,"ITEMS"),SUPPLIER:fs("SUPPLIER"),REJECT_REASON:fs("REJECT_REASON"),DESCRIPTION:fs("DESCRIPTION")};
+    r.STATUS=c&&l?"Changed":(c?"New":"Removed");r.CHANGE=pyRound(r.AMOUNT-r.AMOUNT_LAST);if(r.STATUS==="Changed"&&r.CHANGE===0)r.STATUS="Same";return r});
+}
+const _clean=v=>(isNA(v)||String(v).trim().toLowerCase()==="nan")?"":String(v).trim();
+const _short=(t,n)=>{t=String(t).trim();return t.length<=n?t:t.slice(0,n-3).trimEnd()+"..."};
+function _desc_part(desc,part,n=26){const d=String(isNA(desc)?"nan":desc).trim();return (d&&d.toLowerCase()!=="nan")?`${_short(d,n)} (${part})`:String(part)}
+function _label(r,max=34){let d=String(isNA(r.DESCRIPTION)?"nan":r.DESCRIPTION).trim();if(!d||d.toLowerCase()==="nan")return String(r.PART_NO);if(d.length>max)d=d.slice(0,max-3).trimEnd()+"...";return `${d} (${r.PART_NO})`}
+const _pcs=q=>isNA(q)?"":`${fmtComma(pyRound(q))} pcs`;
+const _days_txt=d=>isNA(d)?"no date":`${fmtComma(Math.trunc(d))} d`;
+function median(a){const s=[...a].sort((x,y)=>x-y);if(!s.length)return NaN;const m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2}
+function jsPriority(df,J){const lim=J.highAmount!==null&&J.highAmount!==undefined?J.highAmount:(df.length?median(df.map(r=>r.amt)):0);
+  return {d:df.map(r=>{const old=!isNA(r.DAYS)&&r.DAYS>J.oldDays,high=r.amt>=lim;return {...r,HAS_ACTION:df.hasAction!==false&&_clean(r.action)!=="",GROUP:old&&high?"1 High":(!old&&high?"2 Medium":(old&&!high?"3 Low value":"4 Normal"))}}),limit:lim}}
+function _trend_word(chg,last){if(!last)return chg>0?"new":"almost unchanged";const pct=chg/last;if(Math.abs(pct)<0.02)return "almost unchanged";const w=pct>0?"up":"down";if(Math.abs(pct)<0.10)return `${w} slightly (${fmtPct(pct,0,true)})`;return `${w} ${fmtPct(Math.abs(pct))}`}
+function jsSummaryQA(t1,bu,d,df,J){
+  const plural=(n,w="item")=>`${n} ${w}${n!==1?"s":""}`;
+  const amtNow=t1[bu].AMOUNT,amtLast=t1[bu].LAST_AMOUNT,ch=amtNow-amtLast;
+  const nNow=sum(d,r=>r.ITEMS),nLast=sum(d,r=>r.ITEMS_LAST),qNow=sum(d,r=>r.QTY),qLast=sum(d,r=>r.QTY_LAST);
+  const rem=d.filter(r=>r.STATUS==="Removed"),nw=d.filter(r=>r.STATUS==="New"),chg=d.filter(r=>r.STATUS==="Changed");
+  const groups=[["removed",rem,-sum(rem,r=>r.AMOUNT_LAST)],["added",nw,sum(nw,r=>r.AMOUNT)],["changed in QTY/price",chg,sum(chg,r=>r.CHANGE)]];
+  const moved=groups.filter(g=>g[1].length&&pyRound(g[2])!==0);
+  const biggest=moved.length?Math.max(...moved.map(g=>Math.abs(g[2]))):0;
+  const balanced=!!biggest&&Math.abs(ch)<J.balanceShare*biggest;
+  const amtPct=amtLast?ch/amtLast:0,pcsPct=qLast?(qNow-qLast)/qLast:0;
+  const amtWord=balanced?"almost unchanged":_trend_word(ch,amtLast);
+  const happened=`Amount ${amtWord}, items ${_trend_word(nNow-nLast,nLast)}, pieces ${_trend_word(qNow-qLast,qLast)}.`;
+  const maxBy=(arr,f)=>arr.reduce((b,x)=>f(x)>f(b)?x:b,arr[0]);
+  let why;
+  if(!moved.length)why="No item was added, removed or changed.";
+  else if(balanced){const top2=[...moved].sort((a,b)=>Math.abs(b[2])-Math.abs(a[2])).slice(0,2);why=top2.map(g=>`${plural(g[1].length)} ${g[0]}`).join(" and ")+" balance each other out"}
+  else{const same=moved.filter(g=>(g[2]>0)===(ch>0));const main=same.length?maxBy(same,g=>Math.abs(g[2])):maxBy(moved,g=>Math.abs(g[2]));
+    why=`Mainly ${plural(main[1].length)} ${main[0]}`;
+    const g=main[1].map((r,i)=>[r,i]).sort((a,b)=>Math.abs(b[0].CHANGE)-Math.abs(a[0].CHANGE)||a[1]-b[1]).map(x=>x[0]);
+    if(g.length&&Math.abs(g[0].CHANGE)>=0.6*Math.abs(main[2]))why+=`, mostly ${_label(g[0],30)}`;
+    const other=moved.filter(x=>x!==main&&(x[2]>0)!==(main[2]>0));
+    if(other.length){const o=maxBy(other,x=>Math.abs(x[2]));if(Math.abs(o[2])>=0.3*Math.abs(main[2]))why+=`, partly offset by ${plural(o[1].length)} ${o[0]}`}}
+  if(moved.length&&pcsPct-amtPct>0.20)why+=pcsPct>0?"; the extra pieces are mostly low-value items":"; the items that left were high-value";
+  else if(moved.length&&amtPct-pcsPct>0.20)why+=amtPct>0?"; the extra amount comes from a few high-value items":"; the pieces that left were mostly low-value";
+  why+=".";
+  const {d:pg,limit:lim}=jsPriority(df,J);const hi=pg.filter(r=>r.GROUP==="1 High");const hiNo=hi.filter(r=>!r.HAS_ACTION).length;
+  const top5=nlargest(df,J.topSmall,r=>r.amt);const topOld=top5.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays).length;
+  const passed=df.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays&&r.DAYS<=J.oldDays+7).length;
+  const soon=df.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays-J.soonDays&&r.DAYS<=J.oldDays).length;
+  const flags=[];
+  if(hiNo)flags.push(`${plural(hiNo)} in High priority (over ${J.oldDays} days + ${_fmt(lim)} or more) ${hiNo===1?"has":"have"} no action recorded`);
+  if(topOld)flags.push(`${topOld} of the top ${top5.length} items ${topOld===1?"is":"are"} over ${J.oldDays} days`);
+  if(passed)flags.push(`${plural(passed)} passed ${J.oldDays} days this week`);
+  if(soon)flags.push(`${plural(soon)} will pass ${J.oldDays} days within ${J.soonDays} days`);
+  if(df.length){const s=new Map();df.forEach(r=>{if(isNA(r.supp))return;s.set(r.supp,(s.get(r.supp)||0)+r.amt)});
+    const arr=[...s.entries()].sort((a,b)=>b[1]-a[1]);if(arr.length){const share=arr[0][1]/(sum(df,r=>r.amt)||1);if(share>=0.5)flags.push(`supplier ${arr[0][0]} holds ${fmtPct(share)} of stock value`)}}
+  let picked=flags.slice(0,2);
+  if(d.length&&sum(d,r=>r.ITEMS_LAST)>0&&rem.length===0)picked=["no items were removed this week (nothing left the stock)",...picked];
+  let watch=picked.length?picked.join("; ")+".":"No major point this week.";watch=watch[0].toUpperCase()+watch.slice(1);
+  return [happened,why,watch];
+}
+function jsBuStatus(t1,bu,d,J){
+  const last=t1[bu].LAST_AMOUNT,ch=t1[bu].INVENTORY_CHANGE;const pct=last?ch/last:(ch?1:0);
+  const newAmt=sum(d.filter(r=>r.STATUS==="New"),r=>r.AMOUNT),remAmt=sum(d.filter(r=>r.STATUS==="Removed"),r=>r.AMOUNT_LAST);
+  const chg=d.filter(r=>r.STATUS==="Changed").map(r=>r.CHANGE);const up=chg.filter(v=>v>0).reduce((a,b)=>a+b,0),down=-chg.filter(v=>v<0).reduce((a,b)=>a+b,0);
+  const nRem=d.filter(r=>r.STATUS==="Removed").length,had=sum(d,r=>r.ITEMS_LAST)>0;let dir,reason;
+  if(Math.abs(pct)<J.flatPct){dir="stayed about the same";reason=(newAmt>0&&remAmt>0)?"as new items and removed items balanced out":(newAmt===0&&remAmt===0?"with little movement in or out":"")}
+  else if(ch>0){dir="increased";reason=newAmt>=up?"mainly from new items coming in":"mainly from higher quantity or value on existing items"}
+  else{dir="decreased";reason=remAmt>=down?"mainly from items being removed":"mainly from lower quantity or value on existing items"}
+  return [dir,reason,had&&nRem===0];
+}
+function jsSentenceDetail(t1,drv,J){
+  const parts=[],noRem=[];
+  for(const bu of bus(J)){const d=drv.filter(r=>r.BU===bu);const [verb,,nr]=jsBuStatus(t1,bu,d,J);if(nr)noRem.push(bu);
+    const ch=t1[bu].INVENTORY_CHANGE,last=t1[bu].LAST_AMOUNT;const pct=last?` (${fmtPct(ch/last,0,true)})`:"";
+    const nw=d.filter(r=>r.STATUS==="New"),rem=d.filter(r=>r.STATUS==="Removed"),chg=d.filter(r=>r.STATUS==="Changed");
+    const name=r=>String(isNA(r.DESCRIPTION)?"nan":r.DESCRIPTION).trim()?_label(r,40).replace(` (${r.PART_NO})`,""):String(r.PART_NO);
+    if(verb==="stayed about the same"){parts.push(`stayed about the same in ${bu} (${_sd(ch)})`);continue}
+    let why,top;
+    if(ch>0){if(sum(nw,r=>r.AMOUNT)>=sum(chg.filter(r=>r.CHANGE>0),r=>r.CHANGE)){why=`${nw.length} new item${nw.length!==1?"s":""} coming in`;top=nlargest(nw,1,r=>r.CHANGE)}
+      else{why="higher quantity or value on existing items";top=nlargest(chg.filter(r=>r.CHANGE>0),1,r=>r.CHANGE)}}
+    else{if(sum(rem,r=>r.AMOUNT_LAST)>=-sum(chg.filter(r=>r.CHANGE<0),r=>r.CHANGE)){why=`${rem.length} item${rem.length!==1?"s":""} being removed`;top=nsmallest(rem,1,r=>r.CHANGE)}
+      else{why="lower quantity or value on existing items";top=nsmallest(chg.filter(r=>r.CHANGE<0),1,r=>r.CHANGE)}}
+    const lead=top.length?` (led by ${name(top[0])} ${_sd(top[0].CHANGE)})`:"";
+    parts.push(`${verb} in ${bu} by ${_fmt(Math.abs(ch))}${pct}, mainly from ${why}${lead}`)}
+  let text="JS inventory "+parts.join(", and ")+" this week";if(noRem.length)text+=", with no items removed in "+noRem.join(" and ");return text+".";
+}
+function jsParagraph(t1,bu,d,J,weekLabel){
+  const wk=weekLabel,lastList=J.lastListLabel||"last week's list";const ch=t1[bu].INVENTORY_CHANGE,last=t1[bu].LAST_AMOUNT;const pct=last?ch/last:(ch?1:0);
+  const itemsNow=Math.trunc(sum(d,r=>r.ITEMS)),itemsLast=Math.trunc(sum(d,r=>r.ITEMS_LAST));
+  const nw=d.filter(r=>r.STATUS==="New"),rem=d.filter(r=>r.STATUS==="Removed"),chg=d.filter(r=>r.STATUS==="Changed");
+  const newAmt=sum(nw,r=>r.AMOUNT),remAmt=sum(rem,r=>r.AMOUNT_LAST),upAmt=sum(chg.filter(r=>r.CHANGE>0),r=>r.CHANGE),downAmt=-sum(chg.filter(r=>r.CHANGE<0),r=>r.CHANGE);
+  const withItems=d.filter(r=>r.ITEMS>0);const avg=withItems.length?sum(withItems,r=>r.AMOUNT)/withItems.length:0;
+  const mean=(a,f)=>a.length?sum(a,f)/a.length:NaN;const many=(n,one,more)=>n===1?one:more;const head=`Based on the review of ${wk} ${bu} JS stock, `;
+  const dtxt=(rows,word)=>{const out=rows.map(r=>`${_label(r,40)}: ${word} by ${_fmt(Math.abs(r.CHANGE))}`);return out.length?out.slice(0,-1).join(", ")+(out.length>1?", and ":"")+out[out.length-1]:""};
+  if(Math.abs(pct)<J.flatPct){let t=head+"the total amount stayed about the same, as increases and decreases balanced out.";
+    const ups=nlargest(d.filter(r=>r.CHANGE>0),J.paraTop,r=>r.CHANGE),downs=nsmallest(d.filter(r=>r.CHANGE<0),J.paraTop,r=>r.CHANGE);
+    if(ups.length)t+=" The main increases were "+dtxt(ups,"Increased")+".";if(downs.length)t+=" The main decreases were "+dtxt(downs,"Decreased")+".";return t}
+  const up=ch>0,tw=up?"increased":"decreased";
+  const cnt=itemsNow===itemsLast?"with the same item count":((itemsNow>itemsLast)===up?`along with a ${up?"higher":"lower"} item count`:`despite a ${up?"lower":"higher"} item count`);
+  let text;
+  if(up){let why;if(newAmt>=upAmt){const hv=nw.length&&mean(nw,r=>r.AMOUNT)>avg;why=`${many(nw.length,"a","several")} ${hv?"high-value ":""}${many(nw.length,"item was","items were")} added compared with ${lastList}`}else why="existing items went up in quantity or value";
+    const main=nlargest(d.filter(r=>r.CHANGE>0),J.paraTop,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The increase is primarily driven by "+dtxt(main,"Increased")+". ";
+    if(rem.length||downAmt)text+=downAmt?`In contrast, ${rem.length} removed ${many(rem.length,"item","items")} and lower values on existing items took away ${_fmt(remAmt+downAmt)}, which was not enough to offset the increase.`:`In contrast, ${rem.length} removed ${many(rem.length,"item","items")} took away ${_fmt(remAmt)}, which was not enough to offset the increase.`;
+    else text+="In contrast, no items were removed this week, so nothing offset the increase."}
+  else{let why;if(remAmt>=downAmt){const hv=rem.length&&mean(rem,r=>r.AMOUNT_LAST)>avg;why=`${many(rem.length,"a","several")} ${hv?"high-value ":""}${many(rem.length,"component was","components were")} removed from ${lastList}`}else why="existing items went down in quantity or value";
+    const main=nsmallest(d.filter(r=>r.CHANGE<0),J.paraTop,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The reduction is primarily driven by "+dtxt(main,"Decreased")+". ";
+    if(nw.length){const np=Math.trunc(sum(nw,r=>r.NO_PRICE));const low=rem.length&&mean(nw,r=>r.AMOUNT)<mean(rem,r=>r.AMOUNT_LAST);const desc=[];if(low)desc.push("mostly low-cost");if(np)desc.push(`${np} with missing pricing data`);
+      const extra=desc.length?` (${desc.join(" and ")})`:"";
+      text+=remAmt>=downAmt?`In contrast, the ${nw.length} newly added ${many(nw.length,"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the impact of the removed items.`:`In contrast, the ${nw.length} newly added ${many(nw.length,"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the reduction.`}
+    else text+="In contrast, no new items were added this week."}
+  return text;
+}
+function jsRun(curRows,lastRows,J,weekLabel,today){
+  const cur=jsPrepare(curRows,J,today),last=jsPrepare(lastRows,J,today);
+  const t1=jsT1(cur,last,J);const drv=jsDrivers(jsSnapshot(cur),jsSnapshot(last));
+  const paragraphs={};bus(J).forEach(bu=>paragraphs[bu]=jsParagraph(t1,bu,drv.filter(r=>r.BU===bu),J,weekLabel));
+  return {cur,last,t1,drv,sentence:jsSentenceDetail(t1,drv,J),paragraphs};
+}
+
+/* ================= Slide 1: NPI & MP summary (port of make_weekly_slide.py) ================= */
+const WK=0.75;                                   // weekly slides are designed at 13.333" wide; the deck is 10" wide
+const wi=v=>v*WK, wf=v=>Math.round(v*WK*10)/10;
+const W_BLUE="1E88E5",W_DARK="1F2937",W_GREY="4B5563",W_CARD="F5F7FA",W_CARDLINE="E3E8EF",W_WHITE="FFFFFF";
+const W_STATUS={green:["22A06B","✓","Green"],yellow:["F5A623","!","Yellow"],red:["E5484D","✕","Red"]};
+const W_RANK={green:0,yellow:1,red:2};
+const W_RED=W_STATUS.red[0];
+let W_SITEPAT="\\b(CA\\d+)\\b";
+const worstOf=(...l)=>l.reduce((a,b)=>W_RANK[b]>W_RANK[a]?b:a);
+function reD(src,flags){return new RegExp(src,flags.includes("d")?flags:flags+"d")}
+function pctAfter(label,text){let m=reD(`(?:${label})[^0-9%.]{0,15}?(\\d+(?:\\.\\d+)?)\\s*%`,"i").exec(text);
+  if(!m)m=reD(`(\\d+(?:\\.\\d+)?)\\s*%\\s*(?:${label})`,"i").exec(text);if(!m)return [null,null];return [parseFloat(m[1]),m.indices[1]]}
+function judgeCp(text,T,label){const [v,sp]=pctAfter("LRR",text);
+  if(v===null){const bad=/異常|超標|over|fail/i.test(text)&&!/無異常|no abnormal/i.test(text);return [bad?"yellow":"green",[],[`CP LRR: no number found`]]}
+  if(v<T.cpLrrTarget)return ["green",[],[`${label} LRR ${fmtG(v)}% < target ${fmtG(T.cpLrrTarget)}%`]];
+  return ["red",[sp],[`${label} LRR ${fmtG(v)}% not met target (< ${fmtG(T.cpLrrTarget)}%)`]]}
+function judgeRejectLots(text,T){
+  const pats=[/reject(?:ed)?\s*lots?\s*(?:this week\s*)?[:=]?\s*(\d+)/id,/(\d+)\s*(?:lots?\s*)?(?:were\s+|was\s+)?(?:rejected|NG)/id,/(\d+)\s*(?:reject|NG)\s*lots?/id,/(\d+)\s*批/id,/^\s*(\d+)\s*\.?\s*$/id];
+  let m=null;for(const p of pats){m=p.exec(text);if(m)break}
+  if(!m){if(/\bno\b.{0,15}(reject|NG|lots?)|zero reject|無.{0,4}(退|拒|批)/i.test(text))return ["green",[],["0 reject lots"]];return ["yellow",[],["Reject lot count not found - please check"]]}
+  const n=parseInt(m[1],10);if(n>=T.a19RejectRed)return ["red",[m.indices[1]],[`${n} reject lots`]];if(n>=T.a19RejectYellow)return ["yellow",[m.indices[1]],[`${n} reject lots`]];return ["green",[],[`${n} reject lots`]]}
+function judgeQuality(text,T){const lv=["green"],sp=[],notes=[];
+  let [lrr,s]=pctAfter("進料\\s*LRR|incoming[^%]{0,40}?\\bLRR",text);
+  if(lrr!==null){if(lrr>T.incomingLrrTarget){lv.push("red");sp.push(s);notes.push(`Incoming LRR ${fmtG(lrr)}% not met target (<= ${fmtG(T.incomingLrrTarget)}%)`)}else notes.push(`Incoming LRR ${fmtG(lrr)}% OK`)}
+  let [vl,s2]=pctAfter("VLRR",text);
+  if(vl!==null){if(vl>=T.vlrrTarget){lv.push("red");sp.push(s2);notes.push(`VLRR ${fmtG(vl)}% not met target (< ${fmtG(T.vlrrTarget)}%)`)}else notes.push(`VLRR ${fmtG(vl)}% OK`)}
+  const m=/(\d+)\s*(?:rejected\s+|reject\s+|NG\s+)?(批|lots?)/id.exec(text);
+  if(m&&/退|reject|NG|拒/i.test(text)){const n=parseInt(m[1],10);if(n>=T.rejectLotRed){lv.push("red");sp.push(m.indices[1])}else if(n>=T.rejectLotYellow){lv.push("yellow");sp.push(m.indices[1])}notes.push(`Reject lots: ${n}`)}
+  const noBlock=/\bno\s+(?:[\p{L}\p{N}_]+\s+)?blockers?|無.{0,4}阻礙|無停線/iu.test(text);
+  if(!noBlock&&/阻礙|blocker|停線|line ?down/i.test(text)){lv.push("red");notes.push("Line blocker reported")}
+  return [worstOf(...lv),sp,notes]}
+function shortenJs(text,T){
+  const SP=T.sitePattern;const mentions=[...text.matchAll(new RegExp(SP,"g"))].map(m=>[m.index,m[1]]);if(!mentions.length)return text;
+  const sites=[...new Set(mentions.map(x=>x[1]))];const before=pos=>{const p=mentions.filter(([q])=>q<=pos).map(x=>x[1]);return p.length?p[p.length-1]:sites[0]};
+  const info={};sites.forEach(n=>info[n]={sign:"",amt:null,pct:null,removed:null,added:null,top:null,flat:false});
+  for(const m of text.matchAll(new RegExp(SP+"\\s*(?:by\\s*)?\\(?\\s*([+-]?)\\s*\\$([\\d,]+(?:\\.\\d+)?)\\)?(?:\\s*\\(\\s*([+-]?\\d+(?:\\.\\d+)?)\\s*%\\s*\\))?","g"))){
+    const n=m[1];if(info[n].amt!==null)continue;let sign=m[2];
+    if(!sign){const b=text.slice(Math.max(0,m.index-40),m.index);sign=/decreas|drop|reduc|down|lower/i.test(b)?"-":(/increas|\bup\b|rais|grew|higher|added/i.test(b)?"+":"")}
+    info[n].sign=sign;info[n].amt=m[3];if(m[4])info[n].pct=parseFloat(m[4])}
+  for(const m of text.matchAll(new RegExp("\\b(\\d+|no)\\s+(?:JS\\s+)?(?:new\\s+)?items?\\s+(?:\\w+\\s+){0,2}?(removed|added)(?:\\s+(?:in|at|for|to)\\s+"+SP+")?","gi"))){
+    const n=m[3]||before(m.index);if(!info[n])continue;const cnt=m[1].toLowerCase()==="no"?0:parseInt(m[1],10);info[n][m[2].toLowerCase()]=cnt}
+  for(const m of text.matchAll(/(?:led by|mainly|top item:?)\s+([A-Z0-9][A-Z0-9 &/\-]*[A-Z0-9])\s*\(?\s*([+-]?)\$([\d,]+)/g))info[before(m.index)].top=[m[1],m[2],m[3]];
+  for(const m of text.matchAll(/about the same|almost no change|unchanged|\bflat\b|持平/gi)){const a=new RegExp("^\\s*(?:in|at|for)\\s+"+SP).exec(text.slice(m.index+m[0].length));const n=a?a[1]:before(m.index);if(info[n])info[n].flat=true}
+  const money=(s,a)=>(s==="-"?"−":s==="+"?"+":"")+"⁠$"+a;
+  const lines=[];
+  for(const n of sites){const d=info[n],parts=[];
+    if(d.amt!==null){const val=parseFloat(d.amt.replace(/,/g,""));const pt=d.pct!==null?` (${d.pct>0?"+":d.pct<0?"−":""}${fmtG(Math.abs(d.pct))}%)`:"";
+      const flat=d.pct!==null?Math.abs(d.pct)<T.jsFlatPct:val<T.jsFlatAmount;
+      if(flat||d.flat)parts.push(`Almost no change (${money(d.sign,d.amt)})`);else if(d.sign==="-")parts.push(`Down $${d.amt}${pt}`);else if(d.sign==="+")parts.push(`Up $${d.amt}${pt}`);else parts.push(`Changed $${d.amt}${pt}`)}
+    else if(d.flat)parts.push("Almost no change");
+    if(d.removed!==null){if(d.removed===0)parts.push("no items removed");else{let t=`${d.removed} item${d.removed!==1?"s":""} removed`;if(d.top)t+=`, mainly ${d.top[0]} (${money(d.top[1],d.top[2])})`;parts.push(t)}}
+    if(d.added)parts.push(`${d.added} item${d.added!==1?"s":""} added`);
+    if(parts.length)lines.push(`${n}: `+parts.join(" · "))}
+  return lines.length?lines.join("\n"):text}
+function judgeJs(text,T){const notes=[],sp=[];let items=0;
+  for(const m of text.matchAll(/(\d+)\s*(?:JS\s+)?(?:items?|parts?|項|顆|款)\s*(?:\w+\s+){0,2}?(?:removed|移出)|移出\s*(\d+)/gi))items+=parseInt(m[1]||m[2],10);
+  let drops=[...text.matchAll(/-\s*(\d+(?:\.\d+)?)\s*%/g)].map(m=>Math.abs(parseFloat(m[1])));
+  drops=drops.concat([...text.matchAll(/(?:下降|dropped|down|reduced|decreased)\s*(?:by\s*)?(\d+(?:\.\d+)?)\s*%/gi)].map(m=>parseFloat(m[1])));
+  let drop=drops.length?Math.max(...drops):0;
+  for(const m of text.matchAll(/no\s+(?:JS\s+)?items?\s+(?:were\s+|was\s+)?removed(?:\s+in\s+\w+)?|not removed|no removal|未移出|無移出|沒有移出/gi))sp.push([m.index,m.index+m[0].length]);
+  if(!drops.length&&/顯著|大幅|significant/i.test(text))drop=T.jsDropGreen;
+  notes.push(`${items} items removed, biggest drop ${fmtG(drop)}%`);if(sp.length)notes.push("some site/item not removed");
+  if(items>=T.jsItemsGreen||drop>=T.jsDropGreen)return ["green",sp,notes];if(items>0||drop>0)return ["yellow",sp,notes];return ["red",sp,notes]}
+
+/* ---- drawing (python inches -> deck inches via wi/wf) ---- */
+function wTextbox(slide,x,y,w,h,text,size,o={}){slide.addText(text===""?" ":text,{x:wi(x),y:wi(y),w:wi(w),h:wi(h),fontFace:"Calibri",fontSize:wf(size),bold:!!o.bold,color:o.color||W_DARK,
+  align:o.align||"left",valign:o.valign||"top",margin:0,isTextBox:true,objectName:o.name,fit:"none"})}
+function wRich(slide,x,y,w,h,text,spans,name){
+  const sp=spans.filter(Boolean).map(([s,e])=>[s,(e<text.length&&text[e]==="%")?e+1:e]).sort((a,b)=>a[0]-b[0]);
+  const size=text.length<=200?14:text.length<=260?13:text.length<=320?12:11;
+  const pieces=[];let pos=0;for(const [s,e] of sp){if(s>pos)pieces.push([text.slice(pos,s),false]);pieces.push([text.slice(s,e),true]);pos=e}if(pos<text.length)pieces.push([text.slice(pos),false]);
+  const runs=[];let paraStart=true,paraIdx=0;
+  const LBL=new RegExp("^"+W_SITEPAT.slice(0,-2)+":\\s*");
+  for(const [chunk,red] of pieces){chunk.split("\n").forEach((part,k)=>{
+    if(k>0){if(runs.length)runs[runs.length-1].options.breakLine=true;paraStart=true;paraIdx++}
+    if(part){const po=paraIdx>0?{paraSpaceBefore:wf(4)}:{};
+      const lab=(k>0||paraStart)?LBL.exec(part):null;
+      if(lab&&!red){runs.push({text:lab[0],options:{bold:true,color:W_DARK,fontSize:wf(size),...po}});part=part.slice(lab[0].length)}
+      if(part)runs.push({text:part,options:{bold:red,color:red?W_RED:W_GREY,fontSize:wf(size),...po}});paraStart=false}})}
+  if(!runs.length)runs.push({text:" ",options:{fontSize:wf(size)}});
+  slide.addText(runs,{x:wi(x),y:wi(y),w:wi(w),h:wi(h),fontFace:"Calibri",margin:0,valign:"top",lineSpacingMultiple:1.2,isTextBox:true,objectName:name});
+}
+function wBadge(slide,pres,x,y,s,status,name){const [c,g]=W_STATUS[status];
+  slide.addText(g,{shape:pres.shapes.OVAL,x:wi(x),y:wi(y),w:wi(s),h:wi(s),fill:{color:c},line:{color:c,width:0},fontFace:"Calibri",fontSize:wf(14),bold:true,color:W_WHITE,align:"center",valign:"middle",margin:0,objectName:name})}
+function wSection(slide,pres,x,y,letter,title,key){
+  slide.addText(letter,{shape:pres.shapes.ROUNDED_RECTANGLE,x:wi(x),y:wi(y),w:wi(0.45),h:wi(0.45),rectRadius:wi(0.45)*0.16667,fill:{color:"E3F0FC"},line:{color:"E3F0FC",width:0},
+    fontFace:"Calibri",fontSize:wf(14),bold:true,color:W_BLUE,align:"center",valign:"middle",margin:0,objectName:key+" icon"});
+  wTextbox(slide,x+0.65,y,5.0,0.45,title,22,{bold:true,valign:"middle",name:key+" title"})}
+function wCard(slide,pres,x,y,w,h,title,body,status,spans,key){
+  slide.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:wi(x),y:wi(y),w:wi(w),h:wi(h),rectRadius:wi(Math.min(w,h))*0.06,fill:{color:W_CARD},line:{color:W_CARDLINE,width:0.75},objectName:key+" card"});
+  wBadge(slide,pres,x+0.3,y+0.3,0.42,status,key+" status icon");
+  wTextbox(slide,x+0.9,y+0.3,w-1.2,0.42,title,18,{bold:true,valign:"middle",name:key+" heading"});
+  wRich(slide,x+0.3,y+0.95,w-0.6,h-1.15,body,spans,key+" summary")}
+function wPill(slide,pres,x,y,w,h,status){const [c,g,label]=W_STATUS[status];
+  slide.addText([{text:"Overall Status",options:{fontSize:wf(9),color:W_WHITE,breakLine:true}},{text:label,options:{fontSize:wf(18),bold:true,color:W_WHITE}}],
+    {shape:pres.shapes.ROUNDED_RECTANGLE,x:wi(x),y:wi(y),w:wi(w),h:wi(h),rectRadius:wi(Math.min(w,h))*0.2,fill:{color:c},line:{color:W_WHITE,width:1.5},fontFace:"Calibri",
+     margin:[wi(0.8)*72,wi(0.1)*72,0,0],valign:"middle",align:"left",objectName:"Overall status"});
+  const d=h-0.24;slide.addText(g,{shape:pres.shapes.OVAL,x:wi(x+0.14),y:wi(y+0.12),w:wi(d),h:wi(d),fill:{color:W_WHITE},line:{color:W_WHITE,width:0},fontFace:"Calibri",fontSize:wf(14),bold:true,color:c,align:"center",valign:"middle",margin:0,objectName:"Overall status icon"})}
+function wHeaderBand(slide,pres,h){slide.addShape(pres.shapes.RECTANGLE,{x:0,y:0,w:10,h:wi(h),fill:{color:W_BLUE},line:{color:W_BLUE,width:0},objectName:"Header"})}
+function buildSlide1(pres,d,S){
+  const T=S.slide1;W_SITEPAT=T.sitePattern;const a19=String(d.a19||"").trim().replace(/\.$/,"");
+  if(/^\d+$/.test(a19)){const n=parseInt(a19,10);d.a19=n?`Total reject lots: ${n} (${S.npi2.title}).`:"No reject lots this week."}
+  const jsFull=d.js||"";if(T.shortenJs&&jsFull)d.js=shortenJs(jsFull,T);
+  const npiLabel=S.npi1.label||S.npi1.project||"NPI";
+  const items={cp:[T.titles.cp.replace("{npi1}",npiLabel),d.cp||"",t=>judgeCp(t,T,npiLabel)],a19:[S.npi2.title,d.a19||"",t=>judgeRejectLots(t,T)],
+    quality:[T.titles.quality,d.quality||"",t=>judgeQuality(t,T)],js:[T.titles.js,d.js||"",t=>judgeJs(t,T)]};
+  const results={},notes=[];
+  for(const key in items){const [title,text,rule]=items[key];let [st,sp,why]=rule(text);if(key==="js"&&text!==jsFull){const r=rule(jsFull);st=r[0];why=r[2]}
+    results[key]=[title,text,st,sp];notes.push(`${title}: ${st.toUpperCase()} - `+why.join("; "))}
+  const overall=worstOf(...Object.values(results).map(r=>r[2]));notes.unshift(`Overall: ${overall.toUpperCase()}`);
+  const slide=pres.addSlide();
+  wHeaderBand(slide,pres,1.15);
+  wTextbox(slide,0.5,0,7.4,1.15,`NPI & MP Performance Summary – Week ${d.week}`,26,{bold:true,color:W_WHITE,valign:"middle",name:"Slide title"});
+  wPill(slide,pres,7.95,0.2,2.65,0.75,overall);
+  if(S.companyLabel)wTextbox(slide,10.85,0,2.0,1.15,S.companyLabel,16,{bold:true,color:W_WHITE,align:"right",valign:"middle",name:"Company"});
+  const cw=5.9,lx=0.5,rx=6.93;wSection(slide,pres,lx,1.5,"N","NPI Performance","NPI");wSection(slide,pres,rx,1.5,"M","MP Performance","MP");
+  const ch=2.3,top=2.3,gap=0.35;
+  ["cp","a19"].forEach((k,i)=>{const [t,b,s,sp]=results[k];wCard(slide,pres,lx,top+i*(ch+gap),cw,ch,t,b,s,sp,k.toUpperCase())});
+  ["quality","js"].forEach((k,i)=>{const [t,b,s,sp]=results[k];wCard(slide,pres,rx,top+i*(ch+gap),cw,ch,t,b,s,sp,k.toUpperCase())});
+  slide.addNotes("Auto status check:\n"+notes.join("\n"));
+  return {overall,notes,results};
+}
+
+/* ================= Pictures: matplotlib-style drawing on <canvas> ================= */
+const WR_FONT='"Segoe UI", Calibri, Arial, "DejaVu Sans", sans-serif';
+class MCanvas{
+  constructor(w,h,dpi,bg="#ffffff"){this.w=w;this.h=h;this.dpi=dpi;this.ops=[];this.n=0;
+    this.cv=document.createElement("canvas");this.cv.width=Math.round(w*dpi);this.cv.height=Math.round(h*dpi);this.ctx=this.cv.getContext("2d");this.bg=bg}
+  P(v){return v*this.dpi} pt(fs){return fs*this.dpi/72}
+  font(fs,weight){return `${weight==="bold"?"bold ":""}${this.pt(fs)}px ${WR_FONT}`}
+  measure(s,fs,weight){this.ctx.font=this.font(fs,weight);return this.ctx.measureText(s).width/this.dpi}
+  add(z,fn){this.ops.push({z,i:this.n++,fn})}
+  text(x,y,s,o={}){const fs=o.fontsize||10,wt=o.weight,col=o.color||"#000",ha=o.ha||"left",va=o.va||"center",ls=o.linespacing||1.2,alpha=o.alpha;
+    this.add(o.z??3,ctx=>{ctx.font=this.font(fs,wt);ctx.fillStyle=col;ctx.textAlign=ha==="center"?"center":(ha==="right"?"right":"left");ctx.textBaseline="middle";
+      const lines=String(s).split("\n"),lh=this.pt(fs)*ls,tot=lh*(lines.length-1);let y0=this.P(y);
+      if(va==="center")y0-=tot/2;else if(va==="bottom")y0-=tot+this.pt(fs)*0.6;else if(va==="top")y0+=this.pt(fs)*0.6;
+      if(alpha!==undefined)ctx.globalAlpha=alpha;lines.forEach((ln,i)=>ctx.fillText(ln,this.P(x),y0+i*lh));ctx.globalAlpha=1})}
+  rr(ctx,x,y,w,h,r){r=Math.max(0,Math.min(r,w/2,h/2));ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
+  rect(x,y,w,h,color,round_=0,z=0){this.add(z,ctx=>{ctx.fillStyle=color;this.rr(ctx,this.P(x),this.P(y),this.P(w),this.P(h),this.P(round_*Math.min(this.w,this.h)));ctx.fill()})}
+  card(x,y,w,h){this.add(-10,ctx=>{this.rr(ctx,this.P(x),this.P(y),this.P(w),this.P(h),this.P(0.008*Math.min(this.w,this.h)));ctx.fillStyle="#fcfcfb";ctx.fill();ctx.lineWidth=this.pt(1);ctx.strokeStyle="#e3e2dc";ctx.stroke()})}
+  circle(x,y,r,edge,fill="none",lw=1,z=3){this.add(z,ctx=>{ctx.beginPath();ctx.arc(this.P(x),this.P(y),this.P(r),0,Math.PI*2);if(fill!=="none"){ctx.fillStyle=fill;ctx.fill()}ctx.lineWidth=this.pt(lw);ctx.strokeStyle=edge;ctx.stroke()})}
+  line(x1,y1,x2,y2,color,lw=1,z=3,dash){this.add(z,ctx=>{ctx.beginPath();ctx.moveTo(this.P(x1),this.P(y1));ctx.lineTo(this.P(x2),this.P(y2));ctx.lineWidth=this.pt(lw);ctx.strokeStyle=color;ctx.lineCap="round";if(dash)ctx.setLineDash(dash.map(d=>this.pt(d)));ctx.stroke();ctx.setLineDash([])})}
+  key(x,y,color){this.rect(x,y-0.06,0.16,0.12,color,0.004)}
+  render(){const c=this.ctx;c.fillStyle=this.bg;c.fillRect(0,0,this.cv.width,this.cv.height);this.ops.sort((a,b)=>a.z-b.z||a.i-b.i).forEach(o=>{c.save();o.fn(c);c.restore()});return this.cv}
+}
+function wrapText(t,width){const words=String(t).split(/\s+/).filter(Boolean),out=[];let cur="";
+  for(let w of words){while(w.length>width){if(cur){out.push(cur);cur=""}out.push(w.slice(0,width));w=w.slice(width)}
+    if(!cur)cur=w;else if((cur+" "+w).length<=width)cur+=" "+w;else{out.push(cur);cur=w}}if(cur)out.push(cur);return out}
+function niceTicks(vmax,nbins){if(!(vmax>0))return [0];const raw=vmax/nbins,mag=Math.pow(10,Math.floor(Math.log10(raw)));let step=10*mag;
+  for(const s of [1,2,2.5,5,10]){if(s*mag>=raw-1e-12){step=s*mag;break}}const t=[];for(let v=0;v<=vmax+1e-9;v+=step)t.push(+v.toFixed(10));return t}
+const tickLbl=v=>Number.isInteger(+v.toFixed(6))?String(Math.round(v)):String(+v.toFixed(2));
+
+/* ---------- IQC: 2 x 2 LRR charts (port of draw_chart compact) ---------- */
+function iqcChartPicture(results,IQ,weeks,show){
+  const W=13.0,H=6.0,dpi=200,c=new MCanvas(W,H,dpi);const f=0.85;
+  const C_IN="#64C2F5",C_REJ="#FF9900",C_RATE="#C51711",C_TGT="#959D9E",C_HI="#FF0000",C_FUT="#D9D9D9";
+  const vals=[];results.forEach(([,r])=>["rate","target"].forEach(k=>weeks.forEach(w=>{if(r[k][w]!==null&&r[k][w]!==undefined)vals.push(r[k][w])})));
+  const rateMax=IQ.rateAxisMax||Math.max((vals.length?Math.max(...vals):1)*1.3,1);
+  const hw=IQ.highlightWeek!==null&&IQ.highlightWeek!==undefined?IQ.highlightWeek:show;
+  const legendH=0.045*H,rowH=(H-legendH)/2,colW=W/2,n=weeks.length;
+  results.forEach(([name,res],idx)=>{
+    const col=idx%2,row=Math.floor(idx/2);const ax={x:col*colW+0.42,y:row*rowH+0.26,w:colW-0.42-0.52,h:rowH-0.26-0.30};
+    const X=i=>ax.x+(i+0.6)/(n)*ax.w*(n/(n+0.2)),bw=0.38*ax.w/(n+0.2);
+    const lots=weeks.map(w=>res.in_lots[w]),rejs=weeks.map(w=>res.rej_lot[w]),rate=weeks.map(w=>res.rate[w]),tgt=weeks.map(w=>res.target[w]);
+    const pos=[...lots,...rejs].filter(v=>v!==null&&v>0);const top=(pos.length?Math.max(...pos):1)*1.3;
+    const Y=v=>ax.y+ax.h-v/top*ax.h,Y2=v=>ax.y+ax.h-v/rateMax*ax.h;
+    const fsT=8*f;const nb=Math.min(9,Math.max(1,Math.floor(ax.h*72/(fsT*2))));
+    niceTicks(top,nb).forEach(t=>{if(t>top+1e-9)return;c.line(ax.x,Y(t),ax.x+ax.w,Y(t),"rgba(0,0,0,0.25)",0.8,1);c.line(ax.x-0.05,Y(t),ax.x,Y(t),"#000",0.8,2);c.text(ax.x-0.07,Y(t),tickLbl(t),{fontsize:fsT,ha:"right"})});
+    niceTicks(rateMax,nb).forEach(t=>{if(t>rateMax+1e-9)return;c.line(ax.x+ax.w,Y2(t),ax.x+ax.w+0.05,Y2(t),"#000",0.8,2);c.text(ax.x+ax.w+0.07,Y2(t),pyFixed(t,1)+"%",{fontsize:fsT})});
+    weeks.forEach((w,i)=>{c.line(X(i),ax.y+ax.h,X(i),ax.y+ax.h+0.05,"#000",0.8,2);c.text(X(i),ax.y+ax.h+0.13,"WK"+w,{fontsize:fsT,ha:"center"})});
+    c.line(ax.x,ax.y,ax.x,ax.y+ax.h,"#000",0.8,2);c.line(ax.x,ax.y+ax.h,ax.x+ax.w,ax.y+ax.h,"#000",0.8,2);c.line(ax.x+ax.w,ax.y,ax.x+ax.w,ax.y+ax.h,"#000",0.8,2);
+    [[lots,C_IN,-bw/2],[rejs,C_REJ,bw/2]].forEach(([arr,colr,off])=>arr.forEach((v,i)=>{if(v===null||!(v>0))return;const x0=X(i)+off-bw/2;c.rect(x0,Y(v),bw,ax.y+ax.h-Y(v),colr,0,1);
+      c.text(X(i)+off,Y(v)-1/72,fmtComma(v),{fontsize:7*f,ha:"center",va:"bottom",z:4})}));
+    // target (dashed) and rate (red with markers), broken at gaps
+    const seg=(arr,colr,lw,dash)=>{for(let i=1;i<arr.length;i++){if(arr[i]===null||arr[i-1]===null)continue;c.line(X(i-1),Y2(arr[i-1]),X(i),Y2(arr[i]),colr,lw,5,dash)}};
+    seg(tgt,C_TGT,1.5*f,[3.7*1.5*f,1.6*1.5*f]);seg(rate,C_RATE,2*f);
+    rate.forEach((v,i)=>{if(v===null)return;c.circle(X(i),Y2(v),4*f/72/2,C_RATE,C_RATE,0.5,6)});
+    rate.forEach((v,i)=>{if(v===null)return;const txt=pyFixed(v,2)+"%";
+      if(weeks[i]===hw){const fs=9*f,tw=c.measure(txt,fs,"bold"),pad=0.3*fs/72,hh=fs/72*1.15;const cy=Y2(v)-6/72-hh/2-pad;
+        c.rect(X(i)-tw/2-pad,cy-hh/2-pad,tw+2*pad,hh+2*pad,C_HI,0,7);c.text(X(i),cy,txt,{fontsize:fs,weight:"bold",color:"#fff",ha:"center",z:8})}
+      else{const fs=7*f,tw=c.measure(txt,fs,"bold"),pad=0.15*fs/72,hh=fs/72*1.15;const cy=Y2(v)-5/72-hh/2-pad;
+        c.rect(X(i)-tw/2-pad,cy-hh/2-pad,tw+2*pad,hh+2*pad,"rgba(255,255,255,0.85)",0.002,7);c.text(X(i),cy,txt,{fontsize:fs,weight:"bold",color:C_RATE,ha:"center",z:8})}});
+    if(IQ.showFutureZero){const fut=weeks.filter(w=>w>show);fut.forEach(w=>{const i=weeks.indexOf(w),fs=8*f,txt="0.00%",tw=c.measure(txt,fs,"bold"),pad=0.3*fs/72,hh=fs/72*1.15;const cy=ax.y+ax.h-4/72-hh/2-pad;
+      c.rect(X(i)-tw/2-pad,cy-hh/2-pad,tw+2*pad,hh+2*pad,C_FUT,0,7);c.text(X(i),cy,txt,{fontsize:fs,weight:"bold",ha:"center",z:8})})}
+    c.text(ax.x+ax.w/2,ax.y-0.10,name,{fontsize:11*f,weight:"bold",ha:"center"});
+  });
+  // legend
+  const items=[["Incoming Lots","bar",C_IN],["Reject Lot","bar",C_REJ],["Reject Rate","line",C_RATE],["Reject Target","dash",C_TGT]];
+  const fs=9,gap=0.35,hw2=0.30,ws=items.map(([t])=>hw2+0.08+c.measure(t,fs));const tot=ws.reduce((a,b)=>a+b,0)+gap*(items.length-1);let lx=W/2-tot/2;const ly=H-legendH/2;
+  items.forEach(([t,k,colr],i)=>{if(k==="bar")c.rect(lx,ly-0.05,hw2,0.10,colr,0,1);else{c.line(lx,ly,lx+hw2,ly,colr,k==="dash"?1.5:2,5,k==="dash"?[5.5,2.4]:null);if(k==="line")c.circle(lx+hw2/2,ly,3/72/2+0.01,colr,colr,0.5,6)}
+    c.text(lx+hw2+0.08,ly,t,{fontsize:fs});lx+=ws[i]+gap});
+  return {url:c.render().toDataURL("image/png"),w:W,h:H};
+}
+
+/* ---------- JS stock: one picture per BU (port of make_slides) ---------- */
+const JSC={INK:"#0b0b0b",INK2:"#52514e",MUTED:"#8a8984",LINE:"#e3e2dc",PAGE:"#ffffff",UP_RED:"#d03b3b",DOWN_GREEN:"#0ca30c",UP_RED_TEXT:"#c0392b",DOWN_GREEN_TEXT:"#127a12",
+  BU_COLORS:["#2a78d6","#eb6834","#7a5af5","#0f9d8a"],TAG_NAVY:"#3b5b7d"};
+const chgColor=(v,text=true)=>v>0?(text?JSC.UP_RED_TEXT:JSC.UP_RED):(v<0?(text?JSC.DOWN_GREEN_TEXT:JSC.DOWN_GREEN):JSC.INK2);
+const JS_GROUPS=[["High","old + high amount","#d03b3b","#c0392b"],["Medium","high amount, not old yet","#e8a33d","#a35f00"],["Low value","old, low amount","#8a8984","#0b0b0b"],["Normal","not old, low amount","#d6d5cf","#52514e"]];
+function jsPictures(t1,cur,drv,J){
+  const out={},FW=12.9,FH=6.5,DPI=200,M=0.15,G=0.16,H_SUM=0.80,ratio=FW/FH;const buList=bus(J);
+  const hTop=n=>0.48+n*0.40+0.46,hDrv=n=>Math.max(1.95,0.74+n*0.27+0.10);
+  buList.forEach((bu,bi)=>{
+    const df=cur.filter(r=>r.BU===bu);df.hasAction=cur.hasAction;const d=drv.filter(r=>r.BU===bu);const buColor=JSC.BU_COLORS[bi%JSC.BU_COLORS.length];
+    const nTop=Math.max(Math.min(J.topSmall,df.length),1);let row1=Math.max(hTop(nTop),2.02+J.priorityTop*0.46+0.05),row2=hDrv(J.driverN);
+    let H=2*M+H_SUM+G+row1+G+row2,W;if(H*ratio>=13.333)W=H*ratio;else{W=13.333;const ex=W/ratio-H;row1+=ex/2;row2+=ex/2;H=W/ratio}
+    const c=new MCanvas(W,H,DPI),inner=W-2*M;
+    drawSummaryJS(c,t1,bu,buColor,M,M,inner,H_SUM,[sum(d,r=>r.QTY),sum(d,r=>r.QTY_LAST)],sum(d,r=>r.ITEMS_LAST));
+    const y1=M+H_SUM+G,sumW=inner*0.22,left=inner-G-sumW,w1=left*0.32,w2=left-G-w1;
+    drawTopJS(c,df,buColor,M,y1,w1,row1,d,J);drawPriorityJS(c,df,M+w1+G,y1,w2,row1,J);
+    const y2=y1+row1+G;drawDriversJS(c,d,t1,bu,M,y2,left,row2,J);drawNeedsJS(c,df,M+left+G,y1,sumW,row1+G+row2,t1,bu,d,J);
+    const src=c.render();const fc=document.createElement("canvas");fc.width=Math.round(FW*DPI);fc.height=Math.round(FH*DPI);const fx=fc.getContext("2d");fx.fillStyle="#fff";fx.fillRect(0,0,fc.width,fc.height);
+    const sc=Math.min(fc.width/src.width,fc.height/src.height),nw=Math.round(src.width*sc),nh=Math.round(src.height*sc);fx.imageSmoothingQuality="high";fx.drawImage(src,Math.floor((fc.width-nw)/2),0,nw,nh);
+    out[bu]={url:fc.toDataURL("image/png"),w:FW,h:FH};
+  });
+  return out;
+}
+function drawSummaryJS(c,t1,bu,buColor,x,y,w,h,pcs,items){
+  c.card(x,y,w,h);const s=t1[bu],buW=1.10;c.key(x+0.20,y+h/2,buColor);c.text(x+0.44,y+h/2,bu,{fontsize:15,weight:"bold",color:JSC.INK});
+  const an=s.AMOUNT,al=s.LAST_AMOUNT,nn=s.ITEM_COUNT,nl=items!==null?Math.trunc(items):nn,[qn,ql]=pcs;
+  const tiles=[["Amount","$"+fmtComma(an),an-al,"$"+fmtComma(al),""],["Items",fmtComma(nn),nn-nl,fmtComma(nl),""],["Pieces",fmtComma(pyRound(qn)),pyRound(qn-ql),fmtComma(pyRound(ql))," pcs"]];
+  const tw=(w-buW)/3;tiles.forEach(([lab,val,chg,last,unit],i)=>{const tx=x+buW+i*tw;if(i)c.rect(tx,y+0.10,0.012,h-0.20,JSC.LINE);
+    const arrow=chg>0?"▲":(chg<0?"▼":"●");c.text(tx+0.22,y+0.20,lab.toUpperCase(),{fontsize:7.5,weight:"bold",color:JSC.INK2});
+    c.text(tx+0.22,y+h/2+0.10,val+unit,{fontsize:17,weight:"bold",color:JSC.INK});const ct=lab==="Amount"?_sd(chg):fmtSigned(chg)+unit;
+    c.text(tx+tw-0.20,y+h/2-0.02,`${arrow} ${ct}`,{fontsize:12.5,weight:"bold",color:chgColor(chg),ha:"right"});
+    c.text(tx+tw-0.20,y+h/2+0.20,`vs last week (${last}${unit})`,{fontsize:6.8,color:JSC.INK2,ha:"right"})});
+}
+function drawTopJS(c,df,buColor,x,y,w,h,d,J){
+  c.card(x,y,w,h);c.text(x+0.15,y+0.24,`Top ${J.topSmall} by amount`,{fontsize:9.5,weight:"bold",color:JSC.INK});c.text(x+w-0.15,y+0.24,"Days on hold",{fontsize:6.3,color:JSC.MUTED,ha:"right"});
+  const top=nlargest(df,J.topSmall,r=>r.amt);const vmax=Math.max(top.length?Math.max(...top.map(r=>r.amt)):1,1);const barW=w-0.30-2.30;
+  const st={};d.forEach(r=>{st[String(r.PART_NO)]=r});const free=h-0.44-0.50,step=Math.max(0.40,free/Math.max(top.length,1));
+  top.forEach((r,k)=>{const ry=y+0.44+k*step+(step-0.40)*0.35;c.text(x+0.15,ry+0.07,_desc_part(r.desc,r.part,30),{fontsize:6.8,color:JSC.INK});
+    const old=!isNA(r.DAYS)&&r.DAYS>90;c.text(x+w-0.15,ry+0.07,_days_txt(r.DAYS),{fontsize:7.5,weight:"bold",ha:"right",color:old?JSC.UP_RED_TEXT:JSC.INK});
+    const bw=Math.max(0.02,barW*r.amt/vmax);c.rect(x+0.15,ry+0.17,bw,0.15,buColor);const p=_pcs(r.qty);
+    c.text(x+0.15+bw+0.05,ry+0.245,_fmt(r.amt)+(p?`  (${p})`:""),{fontsize:7.5,weight:"bold",color:JSC.INK});
+    const s=st[String(r.part)];if(s){const cv=s.CHANGE;let tag,col;if(s.STATUS==="New"){tag="● New this week";col=JSC.UP_RED_TEXT}else if(s.STATUS==="Changed"){tag=`${cv>0?"▲":"▼"} ${_sd(cv)} this week`;col=chgColor(cv)}else{tag="No change";col=JSC.INK2}
+      c.text(x+w-0.15,ry+0.245,tag,{fontsize:6.5,ha:"right",weight:s.STATUS!=="Same"?"bold":"normal",color:col})}});
+  if(top.length){const tot=sum(df,r=>r.amt)||1,share=sum(top,r=>r.amt)/tot,nOld=top.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays).length;
+    const nNo=df.hasAction!==false?top.filter(r=>_clean(r.action)==="").length:0;c.rect(x+0.15,y+h-0.40,w-0.30,0.28,"#efeeea",0.005);
+    const parts=[[`Top ${top.length} = ${fmtPct(share)} of stock`,JSC.INK],[`${nOld} over ${J.oldDays} d`,nOld?JSC.UP_RED_TEXT:JSC.INK],[`${nNo} no action`,nNo?JSC.UP_RED_TEXT:JSC.INK]];
+    let tx=x+0.24;parts.forEach(([t,col],i)=>{const s=t+(i<2?"  ·  ":"");c.text(tx,y+h-0.26,s,{fontsize:6.8,weight:"bold",color:col});tx+=c.measure(s,6.8,"bold")})}
+}
+function drawPriorityJS(c,df,x,y,w,h,J){
+  c.card(x,y,w,h);const {d,limit}=jsPriority(df,J);const total=sum(d,r=>r.amt)||1;
+  c.text(x+0.15,y+0.24,"Stock priority overview",{fontsize:9.5,weight:"bold",color:JSC.INK});
+  const rules=[["clock","Old",`over ${J.oldDays} days`],["coin","High",`${_fmt(limit)} or more`]],fs=7.4,em=fs/72;
+  const pw=rules.map(([,k,t])=>0.17+0.06+(k.length*0.66+(" = "+t).length*0.56)*em),sep=0.30,tw=0.12+pw.reduce((a,b)=>a+b,0)+sep;
+  const rx=x+w-0.15-tw,iy=y+0.24;c.rect(rx,iy-0.13,0.035,0.26,JSC.TAG_NAVY);let px=rx+0.12;
+  rules.forEach(([icon,key,txt],k)=>{const ix=px+0.075,r=0.065;c.circle(ix,iy,r,JSC.TAG_NAVY,"none",0.9);
+    if(icon==="clock"){c.line(ix,iy,ix,iy-r*0.62,JSC.TAG_NAVY,0.9);c.line(ix,iy,ix+r*0.5,iy,JSC.TAG_NAVY,0.9)}else c.text(ix,iy+0.003,"$",{fontsize:fs*0.72,weight:"bold",color:JSC.TAG_NAVY,ha:"center"});
+    const tx=px+0.23;c.text(tx,iy,key,{fontsize:fs,weight:"bold",color:JSC.INK});c.text(tx+c.measure(key,fs,"bold"),iy," = "+txt,{fontsize:fs,color:JSC.INK});
+    px+=pw[k];if(k===0){c.text(px+sep/2,iy,"·",{fontsize:fs,color:JSC.INK2,ha:"center"});px+=sep}});
+  c.text(x+0.15,y+0.45,`Whole bar = all stock on hold.   Items listed = top ${J.priorityTop} by amount in each group.`,{fontsize:6,color:JSC.INK2});
+  let left=x+0.15;const bw0=w-0.30;
+  JS_GROUPS.forEach(([name,,col])=>{const amt=sum(d.filter(r=>r.GROUP.slice(2)===name),r=>r.amt),sw=bw0*amt/total;
+    if(sw>0){c.rect(left,y+0.58,Math.max(sw-0.02,0.01),0.42,col);if(sw>0.40)c.text(left+sw/2,y+0.79,fmtPct(amt/total),{fontsize:8.5,weight:"bold",ha:"center",color:(name==="High"||name==="Low value")?"white":JSC.INK})}left+=sw});
+  const gap=0.18,cw=(w-0.30-3*gap)/4;
+  JS_GROUPS.forEach(([name,desc,col,tcol],k)=>{const cx=x+0.15+k*(cw+gap);const g=nlargest(d.filter(r=>r.GROUP.slice(2)===name),1e9,r=>r.amt);
+    const amt=sum(g,r=>r.amt),n=g.length,pcs=pyRound(sum(g,r=>r.qty));
+    c.rect(cx,y+1.20-0.065,0.13,0.13,col);c.text(cx+0.20,y+1.20,`${k+1}  ${name}`,{fontsize:8,weight:"bold",color:tcol});c.text(cx+0.20,y+1.37,desc,{fontsize:5.8,color:JSC.INK2});
+    c.text(cx,y+1.58,`${_fmt(amt)}  (${fmtPct(amt/total)})`,{fontsize:7.6,weight:"bold",color:JSC.INK});c.text(cx,y+1.74,`${n} item${n!==1?"s":""}  ·  ${fmtComma(pcs)} pcs`,{fontsize:6,color:JSC.INK});
+    c.rect(cx,y+1.86,cw,0.008,col);if(!g.length){c.text(cx,y+2.05,"No items",{fontsize:6.2,color:JSC.MUTED});return}
+    g.slice(0,J.priorityTop).forEach((r,j)=>{const ry=y+2.02+j*0.46;const dsc=_clean(r.desc),part=_clean(r.part);
+      c.text(cx,ry,_short(dsc||part,17),{fontsize:6.1,color:JSC.INK});c.text(cx+cw,ry,_fmt(r.amt),{fontsize:6.4,weight:"bold",color:JSC.INK,ha:"right"});
+      const inv=_clean(r.inv);c.text(cx,ry+0.13,_short(part,14)+(inv?`  ·  ${_short(inv,14)}`:""),{fontsize:5.3,color:JSC.INK2});c.text(cx+cw,ry+0.13,_pcs(r.qty),{fontsize:5.3,color:JSC.INK2,ha:"right"});
+      const act=_clean(r.action);c.text(cx,ry+0.26,act?_short(act,24):J.noActionText,{fontsize:5.3,weight:act?"normal":"bold",color:act?JSC.INK2:JSC.UP_RED_TEXT});
+      c.text(cx+cw,ry+0.26,_days_txt(r.DAYS),{fontsize:6.2,weight:"bold",ha:"right",color:(!isNA(r.DAYS)&&r.DAYS>J.oldDays)?JSC.UP_RED_TEXT:JSC.INK})})});
+}
+function drawDriversJS(c,d,t1,bu,x,y,w,h,J){
+  c.card(x,y,w,h);const la=t1[bu].LAST_AMOUNT,ca=t1[bu].AMOUNT;const li=Math.trunc(sum(d,r=>r.ITEMS_LAST)),ci=Math.trunc(sum(d,r=>r.ITEMS));
+  const rem=d.filter(r=>r.STATUS==="Removed"),nw=d.filter(r=>r.STATUS==="New"),chg=d.filter(r=>r.STATUS==="Changed");
+  const iw=ci>li?"▲ more":(ci<li?"▼ fewer":"same");const ql=sum(d,r=>r.QTY_LAST),qc=sum(d,r=>r.QTY);const leftW=w*0.68;
+  c.text(x+0.15,y+0.22,"Weekly change breakdown",{fontsize:9.5,weight:"bold",color:JSC.INK});
+  c.text(x+0.15,y+0.40,"Last week  →  minus items gone  →  plus new items  →  ± items with QTY/price change  =  this week",{fontsize:6,color:JSC.INK2});
+  c.text(x+leftW,y+0.22,`Items ${fmtComma(li)} → ${fmtComma(ci)} (${iw})  ·  ${fmtComma(Math.trunc(ql))} → ${fmtComma(Math.trunc(qc))} pcs`,{fontsize:7,color:JSC.INK2,ha:"right"});
+  const items=[li,rem.length,nw.length,chg.length,ci],names=["Last week","Removed","New","Changed","This week"],kinds=["total","step","step","step","total"];
+  const amtV=[la,-sum(rem,r=>r.AMOUNT_LAST),sum(nw,r=>r.AMOUNT),sum(chg,r=>r.CHANGE),ca],pcsV=[ql,-sum(rem,r=>r.QTY_LAST),sum(nw,r=>r.QTY),sum(chg,r=>r.QTY-r.QTY_LAST),qc];
+  const gw=(leftW-0.15-0.18)/2;
+  [["AMOUNT",amtV,""],["PIECES (QTY)",pcsV," pcs"]].forEach(([title,vals,unit],gi)=>{const gx=x+0.15+gi*(gw+0.18);c.rect(gx,y+0.52,gw,h-0.52-0.12,"#e8f0fb",0.006,-5);
+    c.text(gx+0.12,y+0.68,title,{fontsize:8.5,weight:"bold",color:"#1c5cab"});const net=vals[4]-vals[0];
+    c.text(gx+gw-0.12,y+0.68,`Net ${net>0?"▲":(net<0?"▼":"●")} ${!unit?_sd(net):fmtSigned(net)+unit}`,{fontsize:8,weight:"bold",color:chgColor(net),ha:"right"});
+    const ax={x:gx+0.08,y:y+0.86,w:gw-0.16,h:h-0.86-0.48};const topV=Math.max(vals[0],vals[4],1);const X=k=>ax.x+(k+0.6)/5.2*ax.w,Y=v=>ax.y+ax.h-v/(topV*1.3)*ax.h,bw=0.6/5.2*ax.w;
+    let run=0;vals.forEach((v,k)=>{let ytxt,lab;
+      if(kinds[k]==="total"){c.rect(X(k)-bw/2,Y(v),bw,ax.y+ax.h-Y(v),"#8a8984",0,0.5);ytxt=v;run=v;lab=!unit?_fmt(v):fmtComma(pyRound(v))+unit}
+      else{const base=v>=0?run:run+v;c.rect(X(k)-bw/2,Y(base+Math.abs(v)),bw,Y(base)-Y(base+Math.abs(v)),v?chgColor(v,false):JSC.LINE,0,0.5);ytxt=Math.max(run,run+v);run+=v;
+        lab=`${v>0?"▲":(v<0?"▼":"")}${!unit?_sd(v):fmtSigned(v)}`}
+      c.text(X(k),Y(ytxt+topV*0.05),lab,{fontsize:6.2,weight:"bold",ha:"center",va:"bottom",color:kinds[k]==="total"?JSC.INK:chgColor(v),z:3.5});
+      c.text(X(k),Y(-topV*0.06),names[k]+`\n${items[k]} item${items[k]!==1?"s":""}`,{fontsize:5.6,ha:"center",va:"top",color:JSC.INK2,z:3.5})})});
+  const rx=x+leftW+0.30;c.rect(x+leftW+0.15,y+0.15,0.01,h-0.30,JSC.LINE);
+  c.text(rx,y+0.22,`Top item changes (top ${J.driverN})`,{fontsize:9,weight:"bold",color:JSC.INK});c.text(rx,y+0.40,"▲ red = added amount  ·  ▼ green = took away amount",{fontsize:6,color:JSC.INK2});
+  const movers=nlargest(d.filter(r=>r.CHANGE!==0),J.driverN,r=>Math.abs(r.CHANGE));if(!movers.length){c.text(rx+2.5,y+0.80,"No item changed.",{fontsize:8,color:JSC.MUTED,ha:"center"});return}
+  const lim=Math.max(...movers.map(r=>Math.abs(r.CHANGE))),rw=x+w-0.15-rx,bx=rx+rw*0.60,bwm=rw*0.18,step=Math.max(0.27,(h-0.56-0.15)/Math.max(movers.length,1));
+  movers.forEach((r,k)=>{const ry=y+0.56+k*step+(step-0.27)*0.3,v=r.CHANGE;let tag={New:"New",Removed:"Removed"}[r.STATUS]||"Changed";const qn=r.QTY||0,ql2=r.QTY_LAST||0;
+    if(r.STATUS==="New")tag+=` ${_pcs(qn)}`;else if(r.STATUS==="Removed")tag+=` ${_pcs(ql2)}`;else if(qn!==ql2)tag+=` ${fmtComma(Math.trunc(ql2))} → ${fmtComma(Math.trunc(qn))} pcs`;
+    const rs=_clean(r.REJECT_REASON);if(rs)tag+=`  ·  ${_short(rs,14)}`;
+    c.text(rx,ry+0.07,_label(r,26),{fontsize:6.4,color:JSC.INK});c.text(rx,ry+0.19,tag,{fontsize:5.6,color:JSC.INK2});
+    const bw=Math.max(0.02,bwm*Math.abs(v)/lim);c.rect(bx,ry+0.05,bw,0.15,chgColor(v,false));c.text(bx+bw+0.05,ry+0.125,`${v>0?"▲":"▼"} ${_sd(v)}`,{fontsize:6.6,weight:"bold",color:chgColor(v)})});
+}
+function drawNeedsJS(c,df,x,y,w,h,t1,bu,d,J){
+  const [hap,why,watch]=jsSummaryQA(t1,bu,d,df,J);c.card(x,y,w,h);c.rect(x+0.02,y+0.02,0.07,h-0.04,"#e8a33d",0.004);
+  const secs=[["Overview",hap],["Main factor",why],["Note",watch]];
+  const layout=fs=>{const chars=Math.max(20,Math.trunc((w-0.55)*72/(fs*0.56)));const lh=fs*0.0215,lab=fs*0.030;const rows=[];let hh=0;
+    secs.forEach(([label,ans])=>{rows.push(["label",label,hh]);hh+=lab;const pts=label!=="Overview"?ans.replace(/\.$/,"").split("; ").map(p=>p.trim()):[ans.replace(/\.$/,"")];
+      pts.forEach(p=>{p=p[0].toUpperCase()+p.slice(1)+".";wrapText(p,chars).forEach((ln,k)=>{rows.push([(pts.length>1&&k===0)?"bullet":"text",[ln,pts.length>1],hh]);hh+=lh});hh+=lh*0.25});hh+=lab*0.6});return [rows,hh]};
+  const avail=h-0.70-0.15;let fs=8.6;for(let t=80;t<=100;t+=2){if(layout(t/10)[1]<=avail)fs=t/10}
+  const [rows,used]=layout(fs);c.text(x+0.25,y+0.30,"Summary",{fontsize:12,weight:"bold",color:JSC.INK});const ty=y+0.70,gap=Math.max(0,avail-used)/(secs.length-1+0.5);let sec=-1;
+  rows.forEach(([kind,val,off])=>{if(kind==="label")sec++;const ry=ty+off+sec*gap;if(kind==="label")c.text(x+0.25,ry,val,{fontsize:fs*1.08,weight:"bold",color:"#8a5a00"});
+    else{const [ln,b]=val;if(kind==="bullet")c.text(x+0.25,ry,"•",{fontsize:fs,color:"#8a5a00"});c.text(x+0.25+(b?0.16:0),ry,ln,{fontsize:fs,color:JSC.INK})}});
+}
+
+/* ================= Weekly report: run all parts and build one deck (port of weekly_report.py) ================= */
+const WR_HEAD_H=0.8;
+function wrHeader(slide,pres,S,title){wHeaderBand(slide,pres,WR_HEAD_H);wTextbox(slide,0.5,0,9.5,WR_HEAD_H,title,24,{bold:true,color:W_WHITE,valign:"middle",name:"Slide title"});
+  if(S.companyLabel)wTextbox(slide,10.85,0,2.0,WR_HEAD_H,S.companyLabel,16,{bold:true,color:W_WHITE,align:"right",valign:"middle",name:"Company"})}
+function wrMissing(slide,text){wTextbox(slide,0.5,3.4,12.3,1.0,text,18,{color:W_RED,align:"center",valign:"middle",name:"Missing data"})}
+const wrIsData=n=>/\.(xlsx|xlsm|xls|csv)$/i.test(n)&&!n.startsWith("~$");
+function wrFileWeek(name){const stem=name.replace(/\.[^.]+$/,"");const nums=(stem.match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=53);return nums.length?nums[nums.length-1]:null}
+const newest=fs=>fs.reduce((a,b)=>b.lastModified>a.lastModified?b:a);
+
+/* inputs: {S, week, iqcWeek, jsWeek, iqcFiles:[{name,lastModified,buf}], iqcFolderName, jsFiles:[...], jsFolderName,
+            a19, vlrr, blocker, cpOverride, issueList, issueAssets, today} */
+function wrBuild(inp){
+  const S=inp.S,checks=[],check=(ok,msg)=>checks.push([ok,msg]),week=inp.week;
+  /* ---- IQC ---- */
+  const IQ=S.iqc,weeks=[];for(let w=IQ.weekStart;w<=IQ.weekEnd;w++)weeks.push(w);const year=IQ.year||inp.today.getFullYear();
+  let iq=null;
+  {const files=(inp.iqcFiles||[]).filter(f=>wrIsData(f.name));if(!files.length)check(false,`IQC: no Excel files in ${inp.iqcFolderName||"the IQC folder"}`);
+    const results=[];
+    for(const p of IQ.projects){const word=String(p.match||p.name).toUpperCase();const hits=files.filter(f=>f.name.toUpperCase().includes(word));
+      if(!hits.length){check(false,`IQC ${p.name}: file not found (name must contain '${word}')`);results.push([p.name,iqcEmpty(weeks)]);continue}
+      const f=newest(hits);let res;
+      try{const wb=wrReadBook(f.buf,f.name);res=(p.type==="summary"?readSummary(wb,p.sheet,IQ,weeks,year):readRaw(wb,p.sheet,IQ,weeks,p.target)).res;check(true,`IQC ${p.name}: ${f.name}`)}
+      catch(e){check(false,`IQC ${p.name}: could not read ${f.name} (${e.message})`);res=iqcEmpty(weeks)}
+      results.push([p.name,res])}
+    const have=[];results.forEach(([,r])=>weeks.forEach(w=>{if(r.in_lots[w]!==null)have.push(w)}));
+    const show=IQ.showWeek||inp.showWeek||(have.length?Math.max(...have):null);
+    results.forEach(([,res])=>weeks.forEach(w=>{if(show!==null&&w>show)for(const k in res)res[k][w]=null;
+      if(IQ.commonTarget!==null&&IQ.commonTarget!==undefined)res.target[w]=res.in_lots[w]!==null?IQ.commonTarget:null}));
+    let ti=0,tr=0;const lines=[],per={};
+    results.forEach(([name,res])=>{const lots=show?res.in_lots[show]:null;if(lots===null||lots===undefined){lines.push(`${name}: no data`);if(show)check(false,`IQC ${name}: no data for WK${show}`);return}
+      const rej=res.rej_lot[show]||0;ti+=lots;tr+=rej;lines.push(`${name}: ${fmtComma(lots)} lots, ${fmtComma(rej)} reject (${pyFixed(rej/lots*100,2)}%)`);if(lots)per[name]=rej/lots*100});
+    let picture=null;try{if(results.length)picture=iqcChartPicture(results,IQ,weeks,show)}catch(e){check(false,`IQC: could not draw the charts (${e.message})`)}
+    iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results};
+  }
+  /* ---- JS ---- */
+  let jsr=null;
+  {const J=S.js;const files=(inp.jsFiles||[]).filter(f=>wrIsData(f.name)&&f.name.toUpperCase().includes(String(J.nameWord||"").toUpperCase()));
+    const byWeek={};files.forEach(f=>{const w=wrFileWeek(f.name);if(w!==null)(byWeek[w]=byWeek[w]||[]).push(f)});
+    if(!byWeek[inp.jsWeek])check(false,`JS: no file for week ${inp.jsWeek} in ${inp.jsFolderName||"the JS folder"} (e.g. JS_Week${inp.jsWeek}.xlsx)`);
+    else{const older=Object.keys(byWeek).map(Number).filter(w=>w<inp.jsWeek);
+      if(!older.length)check(false,`JS: no older file to compare with in ${inp.jsFolderName||"the JS folder"}`);
+      else{const tf=newest(byWeek[inp.jsWeek]),lf=newest(byWeek[Math.max(...older)]);
+        try{const rd=f=>wrRecords(wrSheet(wrReadBook(f.buf,f.name),/\.csv$/i.test(f.name)?0:J.sheet));
+          const r=jsRun(rd(tf),rd(lf),J,`WK${inp.jsWeek}`,inp.today);const pics=jsPictures(r.t1,r.cur,r.drv,J);
+          jsr={week:inp.jsWeek,sentence:r.sentence,paragraphs:r.paragraphs,pictures:pics,files:[tf.name,lf.name]};check(true,`JS: ${tf.name} vs ${lf.name}`)}
+        catch(e){console.error(e);check(false,`JS: error while making the JS report (${e.message})`)}}}}
+  /* ---- NPI & MP sentences ---- */
+  const npiLabel=S.npi1.label||S.npi1.project;let cp=inp.cpOverride!==null&&inp.cpOverride!==undefined&&inp.cpOverride!==""?+inp.cpOverride:null;
+  if(cp===null&&iq&&S.npi1.project in iq.per)cp=iq.per[S.npi1.project];
+  const cpS=cp!==null?`For this week ${npiLabel}'s incoming materials, the LRR is ${pyFixed(cp,2)}%.`:`For this week ${npiLabel}'s incoming materials, the LRR is not available.`;
+  const n=Math.trunc(+inp.a19||0),L2=S.npi2.label;
+  const a19S=n===0?`For ${L2}, no lots were rejected this week.`:`For ${L2}, ${n} lot${n===1?" was":"s were"} rejected this week.`;
+  const ca=iq?iq.ca:null,vl=inp.vlrr===""||inp.vlrr===null||inp.vlrr===undefined?null:+inp.vlrr;
+  let qS=ca!==null?`For this week, ${S.site}'s incoming materials, the LRR is ${pyFixed(ca,2)}%`:`For this week, ${S.site}'s incoming materials, the LRR is not available`;
+  if(vl!==null)qS+=`, accompanied by a ${fmtG(vl)}% VLRR`;qS+=String(inp.blocker||"").trim()?`, production blocker: ${inp.blocker.trim()}.`:", no production blockers.";
+  const jsS=jsr?jsr.sentence:"";
+  const summary=`NPI Performance: 1. ${cpS} 2. ${a19S}\nMP Performance: 1. ${qS} 2. ${jsS}`;
+  /* ---- deck ---- */
+  const pres=new PptxGenJS();pres.layout="LAYOUT_16x9";pres.title=`${S.site} Weekly Report WK${week}`;
+  const s1=buildSlide1(pres,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS},S);
+  {const slide=pres.addSlide();wrHeader(slide,pres,S,`IQC Status – Week ${iq&&iq.week?iq.week:week}`);
+    if(!iq||!iq.picture)wrMissing(slide,"IQC charts were not made - see the check list.");
+    else{slide.addImage({data:iq.picture.url,x:wi(0.17),y:wi(WR_HEAD_H+0.1),w:wi(13.0),h:wi(13.0*iq.picture.h/iq.picture.w)});
+      if(iq.ca!==null){const head=`*${S.site} LRR for this week was ${pyFixed(iq.ca,2)}%.`;const runs=[{text:head,options:{color:W_DARK}}];
+        if(IQ.caTarget!==null&&IQ.caTarget!==undefined){const ok=iq.ca<=IQ.caTarget;runs[0].text+=" The overall LRR is ";runs.push({text:ok?"within spec":"OUT OF spec",options:{bold:!ok,color:ok?W_DARK:W_RED}});runs.push({text:` (target ≤ ${fmtG(IQ.caTarget)}%).`,options:{color:W_DARK}})}
+        slide.addText(runs,{x:wi(0.4),y:wi(6.95),w:wi(12.5),h:wi(0.45),fontFace:"Calibri",fontSize:wf(14),margin:0,valign:"top",isTextBox:true,objectName:"CA LRR note"})}
+      slide.addNotes(`${S.site} LRR - WK${iq.week}\n`+iq.lines.join("\n"))}}
+  const buList=bus(S.js);
+  buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${jsr?jsr.week:inp.jsWeek}`);
+    const pic=jsr&&jsr.pictures[bu];if(!pic){wrMissing(slide,`JS picture for ${bu} was not made - see the check list.`);return}
+    slide.addImage({data:pic.url,x:wi((13.333-12.9)/2),y:wi(WR_HEAD_H+0.08),w:wi(12.9),h:wi(12.9*pic.h/pic.w)});slide.addNotes(jsr.paragraphs[bu]||"")});
+  if(inp.issueList&&inp.issueList.length){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,summary:true,detail:true},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
+  if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
+  if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
+  return {pres,summary,checks,overall:s1.overall,iq,jsr};
+}
+
+/* ================= Weekly report window ================= */
+async function wrIdbPut(k,v){try{const d=await idb();d.transaction("h","readwrite").objectStore("h").put(v,k)}catch(e){}}
+async function wrIdbGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction("h").objectStore("h").get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
+let wrS=null;const wrDir={iqc:null,js:null};
+async function wrLoadSettings(){
+  if(!dirH)return null;
+  try{const h=await dirH.getFileHandle("weekly_settings.json");return wrMerge(WR_DEFAULTS,JSON.parse(await (await h.getFile()).text()))}
+  catch(e){if(e instanceof SyntaxError)throw new Error("weekly_settings.json has a typing error: "+e.message);return null}
+}
+async function wrPerm(h){if(!h)return "none";try{return await h.queryPermission({mode:"read"})}catch(e){return "none"}}
+async function wrRenderFolders(){
+  for(const k of ["iqc","js"]){const h=wrDir[k],p=await wrPerm(h);const el=$("wrDir_"+k);
+    el.innerHTML=h?`<b>${esc(h.name)}</b> ${p==="granted"?'<span class="agok">· ready</span>':'<button class="btn small" data-allow="'+k+'">Allow access</button>'}`:'<span class="err">Not chosen yet</span>';
+    const b=el.querySelector("[data-allow]");if(b)b.onclick=async()=>{try{await h.requestPermission({mode:"read"})}catch(e){}wrRenderFolders()}}
+}
+async function wrOpen(){
+  $("wrErr").textContent="";$("wrOut").classList.add("hidden");$("wrDlg").classList.add("open");
+  const w=isoWeek();if(!$("wrWeek").value){$("wrWeek").value=w;$("wrIqcWeek").value=w-1;$("wrJsWeek").value=w}
+  try{wrS=await wrLoadSettings()}catch(e){wrS=null;$("wrErr").textContent=e.message}
+  $("wrSetMsg").innerHTML=wrS?`Settings loaded from <b>weekly_settings.json</b> (${wrS.iqc.projects.length} IQC projects, ${bus(wrS.js).join(" / ")||"no BU"}).`
+    :'<span class="err">No weekly_settings.json in your tracker folder yet.</span> <label class="btn small" for="wrSetIn">Load settings file</label>';
+  for(const k of ["iqc","js"])if(!wrDir[k])wrDir[k]=await wrIdbGet("wr_"+k);
+  wrRenderFolders();
+}
+$("wrSetIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
+  try{const txt=await f.text();JSON.parse(txt);if(dirH){const h=await dirH.getFileHandle("weekly_settings.json",{create:true});const w=await h.createWritable();await w.write(txt);await w.close()}
+    wrS=wrMerge(WR_DEFAULTS,JSON.parse(txt));wrOpen()}catch(err){$("wrErr").textContent="Couldn't use that file: "+err.message}};
+document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const k=b.dataset.pick;
+  try{const h=await window.showDirectoryPicker({mode:"read",id:"wr_"+k});wrDir[k]=h;await wrIdbPut("wr_"+k,h);wrRenderFolders()}catch(e){if(e.name!=="AbortError")$("wrErr").textContent="Couldn't open that folder."}});
+$("wrClose").onclick=()=>$("wrDlg").classList.remove("open");
+$("wrBtn").onclick=wrOpen;
+async function wrList(dir){const out=[];for await(const [name,h] of dir.entries()){if(h.kind==="file"&&wrIsData(name)){const f=await h.getFile();out.push({name,lastModified:f.lastModified,file:f})}}return out}
+async function wrIqcFolder(root,week,S){
+  const files=await wrList(root);const words=S.iqc.projects.map(p=>String(p.match||p.name).toUpperCase());
+  if(files.some(f=>words.some(w=>f.name.toUpperCase().includes(w))))return root;   // the week folder itself was chosen
+  const want=norm(S.iqc.folderPattern.replace("{week}",week));let alt=null;
+  for await(const [name,h] of root.entries()){if(h.kind!=="directory")continue;if(norm(name)===want)return h;if(!alt&&wrFileWeek(name)===week)alt=h}
+  if(alt)return alt;throw new Error(`No "${S.iqc.folderPattern.replace("{week}",week)}" folder inside "${root.name}"`);
+}
+$("wrGo").onclick=async()=>{
+  const err=m=>{$("wrErr").textContent=m};err("");
+  if(!wrS){err("Load weekly_settings.json first.");return}
+  for(const k of ["iqc","js"])if(!wrDir[k]||await wrPerm(wrDir[k])!=="granted"){err(`Choose the ${k==="iqc"?"IQC reports":"JS stock"} folder and allow access first.`);return}
+  const week=+$("wrWeek").value,iqcWeek=+$("wrIqcWeek").value,jsWeek=+$("wrJsWeek").value;if(!week||!iqcWeek||!jsWeek){err("Enter the three week numbers.");return}
+  $("wrGo").disabled=true;$("wrGo").textContent="Making the report…";
+  try{
+    const iqDir=await wrIqcFolder(wrDir.iqc,iqcWeek,wrS).catch(e=>{err(e.message);return null});
+    const iqcFiles=[];if(iqDir)for(const f of await wrList(iqDir))iqcFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
+    const jl=(await wrList(wrDir.js)).filter(f=>f.name.toUpperCase().includes(String(wrS.js.nameWord||"").toUpperCase()));
+    const byW={};jl.forEach(f=>{const w=wrFileWeek(f.name);if(w!==null)(byW[w]=byW[w]||[]).push(f)});
+    const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const older=Object.keys(byW).map(Number).filter(w=>w<jsWeek);if(older.length)pick.push(newest(byW[Math.max(...older)]))}
+    const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
+    let issueList=null,issueAssets=null;if($("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
+    const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
+      showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,issueList,issueAssets,today:new Date()});
+    const buf=await r.pres.write({outputType:"arraybuffer"});const name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
+    const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    $("wrSummary").value=r.summary;
+    $("wrChecks").innerHTML=r.checks.map(([ok,m])=>`<li class="${ok?"agok":"ago"}">${ok?"OK":"!!"} ${esc(m)}</li>`).join("")+`<li>Overall status on slide 1: <b>${r.overall.toUpperCase()}</b></li>`;
+    $("wrOut").classList.remove("hidden");toast(`Downloaded ${name}`);
+  }catch(e){console.error(e);err("Something went wrong: "+e.message)}
+  finally{$("wrGo").disabled=false;$("wrGo").textContent="Make weekly report"}
+};
+$("wrCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("wrSummary").value);toast("Summary copied")}catch(e){$("wrSummary").select();document.execCommand("copy");toast("Summary copied")}};
+
 </script>
 </body>
 </html>

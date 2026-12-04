@@ -9,3 +9,7 @@
 photos/
 reports/
 backups/
+
+# company settings for the weekly report stay private
+weekly_settings.json
+*.json
