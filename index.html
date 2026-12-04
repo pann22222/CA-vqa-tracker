@@ -168,21 +168,32 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .tt td.id,.tt td:nth-child(2),.tt td:nth-child(8),.tt td:nth-child(9){white-space:nowrap}
 .tt td{padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:middle}.tt tbody tr{cursor:pointer}.tt tbody tr:hover{background:var(--bg)}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}.kpi{cursor:default}
+
+.connect{max-width:640px}
+.guide{background:var(--bg);border-radius:10px;padding:14px 16px;margin:0 0 18px}
+.guide h3{font-size:14px;margin:0 0 6px;color:var(--accent)}.guide h3+ol,.guide h3+p{margin-top:0}
+.guide ol{color:var(--ink);padding-left:20px;margin:0 0 12px}.guide li{margin-bottom:6px}
 </style>
 </head>
 <body>
 <div class="wrap">
   <div class="connect" id="connectBox">
     <h1>VQA material issue tracker</h1>
-    <p>This page reads and saves your tracker Excel file directly. Nothing leaves your computer.</p>
-    <ol>
-      <li>Put this HTML file and your tracker Excel (with the "VQA Issues" sheet) in the same folder.</li>
-      <li>Press the button below and pick that folder. Allow the browser to edit files when it asks.</li>
-      <li>Photos are saved in a "photos" folder, and a backup of the Excel goes into "backups" the first time you save each session.</li>
-    </ol>
+    <p>Your issues are saved in the team's tracker Excel. The page opens it from your computer, and Teams keeps everyone's copy in sync.</p>
+    <div class="guide">
+      <h3>First time only (about 1 minute)</h3>
+      <ol>
+        <li>In <b>Microsoft Teams</b>, open your team's channel → <b>Files</b> tab → open the tracker folder → click <b>Sync</b>. Wait until the folder shows in File Explorer under your <b>company name</b> (building icon).</li>
+        <li>Click <b>Choose tracker folder</b> below.</li>
+        <li>In the window that opens, click your <b>company name</b> (building icon) in the left panel, open your team's folder, and select the folder that has the tracker Excel inside. Then click <b>Select folder</b>.</li>
+        <li>When the browser asks, click <b>Edit files</b> (or <b>Allow</b>).</li>
+      </ol>
+      <h3>Every day after</h3>
+      <p style="margin:0">Click <b>Reconnect</b>. Changes from your teammates show up automatically.</p>
+    </div>
     <div class="row">
       <button class="btn primary hidden" id="againBtn">Reconnect</button>
-      <button class="btn" id="pickBtn">Choose tracker folder</button>
+      <button class="btn primary" id="pickBtn">Choose tracker folder</button>
     </div>
     <p class="err hidden" id="unsup" style="margin-top:14px">This browser can't save to files on your computer. Open this file in Google Chrome or Microsoft Edge on a computer.</p>
   </div>
@@ -650,11 +661,18 @@ function toISO(v){
   if(typeof v==="number"){const d=new Date(Math.round((v-25569)*864e5));return d.toISOString().slice(0,10)}
   const s=String(v).trim();const m=s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);return m?`${m[1]}-${m[2].padStart(2,"0")}-${m[3].padStart(2,"0")}`:s;
 }
-async function findWorkbook(dir){
+async function findWorkbookIn(dir){
   const cands=[];
   for await(const [name,h] of dir.entries()){if(h.kind==="file"&&/\.xlsx$/i.test(name)&&!name.startsWith("~$"))cands.push([name,h])}
   cands.sort((a,b)=>(/vqa/i.test(b[0])-/vqa/i.test(a[0]))||a[0].localeCompare(b[0]));
-  for(const [name,h] of cands){try{const wb=XLSX.read(await (await h.getFile()).arrayBuffer(),{cellDates:true});if(wb.Sheets["VQA Issues"])return h}catch(e){}}
+  for(const [name,h] of cands){try{const wb=XLSX.read(await (await h.getFile()).arrayBuffer(),{cellDates:true,sheets:["VQA Issues"]});if(wb.Sheets["VQA Issues"])return h}catch(e){}}
+  return null;
+}
+async function findWorkbook(dir){
+  const here=await findWorkbookIn(dir);if(here)return [dir,here];
+  // also look one level down, in case the folder above the tracker folder was picked
+  for await(const [name,h] of dir.entries()){if(h.kind!=="directory"||/^(photos|reports|backups)$/i.test(name)||name.startsWith("."))continue;
+    try{const f=await findWorkbookIn(h);if(f)return [h,f]}catch(e){}}
   return null;
 }
 let headers=[], extras=[];
@@ -727,8 +745,9 @@ async function commit(changeFn){
 $("retryBtn").onclick=()=>commit(()=>{});
 async function connect(h){
   if(await h.queryPermission({mode:"readwrite"})!=="granted"&&await h.requestPermission({mode:"readwrite"})!=="granted"){toast("Permission is needed to read and save the Excel file.");return}
-  const fh=await findWorkbook(h);
-  if(!fh){toast("No tracker Excel (with a 'VQA Issues' sheet) found in that folder.");return}
+  const found=await findWorkbook(h);
+  if(!found){toast(`"${h.name}" doesn't have the tracker Excel. Pick the folder that contains the Excel file (with a "VQA Issues" sheet), under your company name (building icon) in the left panel.`);return}
+  const fh=found[1];h=found[0];
   dirH=h;fileH=fh;photosH=await h.getDirectoryHandle("photos",{create:true});backedUp=false;urlCache.clear();
   issues=await readExcel();await remember(h);
   $("connectBox").classList.add("hidden");$("app").classList.remove("hidden");
@@ -954,6 +973,21 @@ $("txtDl").onclick=()=>{const url=URL.createObjectURL(new Blob(["\ufeff"+$("txtO
 
 function bySev(list,name){const on=[...document.querySelectorAll(`input[name="${name}"]:checked`)].map(c=>c.value);return list.filter(i=>on.includes(SEV_SHORT[i.severity]?i.severity:""))}
 document.querySelectorAll('input[name="txtSev"]').forEach(c=>c.onchange=()=>refreshTxt());
+
+/* ---------- pick up teammates' changes automatically ---------- */
+let autoBusy=false;
+async function checkForChanges(){
+  if(autoBusy||!fileH||pendingSave||document.hidden)return;
+  if($("ov").classList.contains("open")||document.querySelector(".dialog.open"))return;
+  autoBusy=true;
+  try{const f=await fileH.getFile();
+    if(f.lastModified!==loadedMod){issues=await readExcel();render();setSync(`Updated with the latest changes at ${new Date().toTimeString().slice(0,5)}`,"ok");toast("Board updated with your teammates' changes")}}
+  catch(e){/* file busy or syncing: try again next time */}
+  finally{autoBusy=false}
+}
+setInterval(checkForChanges,30000);
+window.addEventListener("focus",()=>setTimeout(checkForChanges,500));
+document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout(checkForChanges,500)});
 </script>
 </body>
 </html>
