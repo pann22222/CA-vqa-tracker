@@ -179,17 +179,17 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 <div class="wrap">
   <div class="connect" id="connectBox">
     <h1>VQA material issue tracker</h1>
-    <p>Your issues are saved in the team's tracker Excel. The page opens it from your computer, and Teams keeps everyone's copy in sync.</p>
+    <p>Your issues are saved in the tracker Excel in your OneDrive. The page opens it from your computer, and OneDrive keeps it in sync.</p>
     <div class="guide">
-      <h3>First time only (about 1 minute)</h3>
+      <h3>First time only</h3>
       <ol>
-        <li>In <b>Microsoft Teams</b>, open your team's channel → <b>Files</b> tab → open the tracker folder → click <b>Sync</b>. Wait until the folder shows in File Explorer under your <b>company name</b> (building icon).</li>
+        <li>Make sure your tracker folder (the folder with the tracker Excel) is in your <b>OneDrive</b>. In File Explorer it's under <b>OneDrive - your company name</b>.</li>
         <li>Click <b>Choose tracker folder</b> below.</li>
-        <li>In the window that opens, click your <b>company name</b> (building icon) in the left panel, open your team's folder, and select the folder that has the tracker Excel inside. Then click <b>Select folder</b>.</li>
+        <li>In the window that opens, click <b>OneDrive - your company name</b> in the left panel, open the tracker folder, and click <b>Select folder</b>.</li>
         <li>When the browser asks, click <b>Edit files</b> (or <b>Allow</b>).</li>
       </ol>
       <h3>Every day after</h3>
-      <p style="margin:0">Click <b>Reconnect</b>. Changes from your teammates show up automatically.</p>
+      <p style="margin:0">Click <b>Reconnect</b>. Changes saved by others in the same OneDrive folder show up automatically.</p>
     </div>
     <div class="row">
       <button class="btn primary hidden" id="againBtn">Reconnect</button>
@@ -746,7 +746,7 @@ $("retryBtn").onclick=()=>commit(()=>{});
 async function connect(h){
   if(await h.queryPermission({mode:"readwrite"})!=="granted"&&await h.requestPermission({mode:"readwrite"})!=="granted"){toast("Permission is needed to read and save the Excel file.");return}
   const found=await findWorkbook(h);
-  if(!found){toast(`"${h.name}" doesn't have the tracker Excel. Pick the folder that contains the Excel file (with a "VQA Issues" sheet), under your company name (building icon) in the left panel.`);return}
+  if(!found){toast(`"${h.name}" doesn't have the tracker Excel. Pick the folder that contains the Excel file (with a "VQA Issues" sheet), under OneDrive in the left panel.`);return}
   const fh=found[1];h=found[0];
   dirH=h;fileH=fh;photosH=await h.getDirectoryHandle("photos",{create:true});backedUp=false;urlCache.clear();
   issues=await readExcel();await remember(h);
