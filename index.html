@@ -1027,7 +1027,7 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)setTimeout
 const WR_DEFAULTS={
   companyLabel:"",
   site:"CA",                                   // used in sentences: "CA's incoming materials", "CA LRR"
-  iqc:{folderPattern:"WK {week}",year:null,weekStart:40,weekEnd:50,showWeek:null,highlightWeek:null,showFutureZero:true,
+  iqc:{folderPattern:"WK {week}",year:null,weekStart:null,weekEnd:null,weeksBefore:7,weeksAfter:3,showWeek:null,highlightWeek:null,showFutureZero:true,
        caTarget:0.5,commonTarget:null,rateAxisMax:null,
        labels:{inLots:"INCOMING LOTS",rejLot:"REJECT LOT",rejRate:"REJECT RATE",rejTarget:"REJECT TARGET"},
        colWeek:"WK",colResult:"INSPECTION RESULT",projects:[]},
@@ -1615,16 +1615,28 @@ const wrIsData=n=>/\.(xlsx|xlsm|xls|csv)$/i.test(n)&&!n.startsWith("~$");
 function wrFileWeek(name){const stem=name.replace(/\.[^.]+$/,"");const nums=(stem.match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=53);return nums.length?nums[nums.length-1]:null}
 const newest=fs=>fs.reduce((a,b)=>b.lastModified>a.lastModified?b:a);
 
+
+/* IQC chart window: 11 weeks moving with the IQC week (or fixed weekStart/weekEnd from settings) */
+function isoYear(d){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));t.setUTCDate(t.getUTCDate()+4-(t.getUTCDay()||7));return t.getUTCFullYear()}
+function isoWeeksInYear(y){const d=new Date(Date.UTC(y,11,28));const day=d.getUTCDay()||7;d.setUTCDate(d.getUTCDate()+4-day);const y0=new Date(Date.UTC(d.getUTCFullYear(),0,1));return Math.ceil(((d-y0)/864e5+1)/7)}
+function wrIqcWindow(IQ,reportWeek,iqcWeek,today){
+  let year=IQ.year||isoYear(today);if(!IQ.year&&reportWeek&&iqcWeek&&iqcWeek>reportWeek+26)year-=1;   // e.g. report WK1, IQC week 52 -> last year
+  const last=isoWeeksInYear(year),weeks=[];
+  if(IQ.weekStart&&IQ.weekEnd){for(let w=IQ.weekStart;w<=IQ.weekEnd;w++)weeks.push(w)}
+  else{const before=IQ.weeksBefore??7,after=IQ.weeksAfter??3,n=before+1+after;let end=Math.min(last,Math.max((iqcWeek||1)+after,n));const start=Math.max(1,end-n+1);for(let w=start;w<=end;w++)weeks.push(w)}
+  return {weeks,year};
+}
+const wrMatchWord=(p,year)=>String(p.match||p.name).replace(/\{year\}/gi,year).toUpperCase();
 /* inputs: {S, week, iqcWeek, jsWeek, iqcFiles:[{name,lastModified,buf}], iqcFolderName, jsFiles:[...], jsFolderName,
             a19, vlrr, blocker, cpOverride, issueList, issueAssets, today} */
 function wrBuild(inp){
   const S=inp.S,checks=[],check=(ok,msg)=>checks.push([ok,msg]),week=inp.week;
   /* ---- IQC ---- */
-  const IQ=S.iqc,weeks=[];for(let w=IQ.weekStart;w<=IQ.weekEnd;w++)weeks.push(w);const year=IQ.year||inp.today.getFullYear();
+  const IQ=S.iqc;const {weeks,year}=wrIqcWindow(IQ,inp.week,inp.iqcWeek,inp.today);
   let iq=null;
   {const files=(inp.iqcFiles||[]).filter(f=>wrIsData(f.name));if(!files.length)check(false,`IQC: no Excel files in ${inp.iqcFolderName||"the IQC folder"}`);
     const results=[];
-    for(const p of IQ.projects){const word=String(p.match||p.name).toUpperCase();const hits=files.filter(f=>f.name.toUpperCase().includes(word));
+    for(const p of IQ.projects){const word=wrMatchWord(p,year);const hits=files.filter(f=>f.name.toUpperCase().includes(word));
       if(!hits.length){check(false,`IQC ${p.name}: file not found (name must contain '${word}')`);results.push([p.name,iqcEmpty(weeks)]);continue}
       const f=newest(hits);let res;
       try{const wb=wrReadBook(f.buf,f.name);res=(p.type==="summary"?readSummary(wb,p.sheet,IQ,weeks,year):readRaw(wb,p.sheet,IQ,weeks,p.target)).res;check(true,`IQC ${p.name}: ${f.name}`)}
@@ -1717,7 +1729,7 @@ $("wrClose").onclick=()=>$("wrDlg").classList.remove("open");
 $("wrBtn").onclick=wrOpen;
 async function wrList(dir){const out=[];for await(const [name,h] of dir.entries()){if(h.kind==="file"&&wrIsData(name)){const f=await h.getFile();out.push({name,lastModified:f.lastModified,file:f})}}return out}
 async function wrIqcFolder(root,week,S){
-  const files=await wrList(root);const words=S.iqc.projects.map(p=>String(p.match||p.name).toUpperCase());
+  const files=await wrList(root);const yr=wrIqcWindow(S.iqc,+$("wrWeek").value,week,new Date()).year;const words=S.iqc.projects.map(p=>wrMatchWord(p,yr));
   if(files.some(f=>words.some(w=>f.name.toUpperCase().includes(w))))return root;   // the week folder itself was chosen
   const want=norm(S.iqc.folderPattern.replace("{week}",week));let alt=null;
   for await(const [name,h] of root.entries()){if(h.kind!=="directory")continue;if(norm(name)===want)return h;if(!alt&&wrFileWeek(name)===week)alt=h}
