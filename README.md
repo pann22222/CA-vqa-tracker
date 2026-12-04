@@ -15,5 +15,7 @@ It reads the IQC and JS Excel files from folders on your computer. Project names
 `weekly_settings.json` file kept in your tracker folder (not in this repository).
 
 ## Privacy
+The page has a Content Security Policy that blocks every connection to other websites (no uploads, no outside scripts, images or fonts).
+You can check it in `index.html` (the `Content-Security-Policy` meta tag near the top).
 The page runs entirely in your browser. It does not upload anything: your Excel, photos and reports stay in the folder you pick.
 **Never commit tracker data (Excel files, photos, reports) to this repository.**
