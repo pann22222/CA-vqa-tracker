@@ -1760,15 +1760,15 @@ async function wrOpen(){
   $("wrErr").textContent="";$("wrOut").classList.add("hidden");$("wrDlg").classList.add("open");
   const w=isoWeek();if(!$("wrWeek").value){$("wrWeek").value=w;$("wrIqcWeek").value=w-1;$("wrJsWeek").value=w}
   try{wrS=await wrLoadSettings()}catch(e){wrS=null;$("wrErr").textContent=e.message}
-  $("wrSetMsg").innerHTML=wrS?`Settings loaded from <b>weekly_settings.json</b> (${wrS.iqc.projects.length} IQC projects, ${bus(wrS.js).join(" / ")||"no BU"}).`
-    :'<span class="err">No weekly_settings.json in your tracker folder yet.</span> <label class="btn small" for="wrSetIn">Load settings file</label>';
+  $("wrSetMsg").innerHTML=(wrS?`Settings loaded from <b>weekly_settings.json</b> (${wrS.iqc.projects.length} IQC projects, ${bus(wrS.js).join(" / ")||"no BU"}).`
+    :'<span class="err">No weekly_settings.json in your tracker folder yet.</span>')+' <label class="btn small" for="wrSetIn" style="margin-left:6px">Load settings file…</label>';
   $("wrNpi2Lbl").textContent=wrS?(wrS.npi2.inputLabel||`${wrS.npi2.label} reject lots this week`):"NPI 2 reject lots this week";
   for(const k of ["iqc","js"])if(!wrDir[k])wrDir[k]=await wrIdbGet("wr_"+k);
   wrRenderFolders();
 }
 $("wrSetIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const txt=await f.text();JSON.parse(txt);if(dirH){const h=await dirH.getFileHandle("weekly_settings.json",{create:true});const w=await h.createWritable();await w.write(txt);await w.close()}
-    wrS=wrMerge(WR_DEFAULTS,JSON.parse(txt));wrOpen()}catch(err){$("wrErr").textContent="Couldn't use that file: "+err.message}};
+    wrS=wrMerge(WR_DEFAULTS,JSON.parse(txt));await wrOpen();toast(`Settings replaced with ${f.name}`)}catch(err){$("wrErr").textContent="Couldn't use that file: "+err.message}};
 document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const k=b.dataset.pick;
   try{const h=await window.showDirectoryPicker({mode:"read",id:"wr_"+k});wrDir[k]=h;await wrIdbPut("wr_"+k,h);wrRenderFolders()}catch(e){if(e.name!=="AbortError")$("wrErr").textContent="Couldn't open that folder."}});
 $("wrClose").onclick=()=>$("wrDlg").classList.remove("open");
