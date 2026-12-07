@@ -190,6 +190,15 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 
 .atl .wk{display:inline-block;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:1px}
 .atl .wk.up{color:#b42318}.atl .wk.dn{color:#127a12}
+
+.prow{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(0,2fr) 64px 72px 64px;gap:12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;text-align:left;font-size:13.5px;color:var(--ink)}
+button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
+.prow.phead{font-size:12px;color:var(--sub);font-weight:500;padding-top:0}.prow.phead span:nth-child(n+3){text-align:right}
+.pn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pv{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+.po-t{color:#b26a00}.pc-t{color:#127a12}
+.pbar{display:flex;height:10px;background:var(--line);border-radius:5px;overflow:hidden}.pbar span{display:block;height:100%}
+.po{background:#e8a33d}.pc{background:#6cc08b}
+.plegend{display:flex;gap:16px;align-items:center;font-size:12px;color:var(--sub);margin-top:8px;flex-wrap:wrap}.plegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
 </style>
 </head>
 <body>
@@ -242,6 +251,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
   <section id="vTable" class="hidden"></section>
   <section id="vDash" class="hidden">
     <div class="kpis" id="kpis"></div>
+    <div class="panel" style="margin-bottom:14px"><h3>By Project / Model</h3><div id="chProject"></div></div>
     <div class="charts">
       <div class="panel"><h3>By status</h3><div id="chStatus"></div></div>
       <div class="panel"><h3>Open issues by supplier</h3><div id="chSupplier"></div></div>
@@ -635,7 +645,17 @@ function renderTable(list){
   el.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;tSort=tSort.k===k?{k,dir:-tSort.dir}:{k,dir:k==="days"||k==="lu"?-1:1};render()});
   el.querySelectorAll("tbody tr").forEach(tr=>tr.onclick=()=>openEditor(issues.find(i=>i.id===tr.dataset.id)));
 }
+function renderProjects(){
+  const m=new Map();issues.forEach(i=>{const k=(i.project||"").trim()||"(No project)";if(!m.has(k))m.set(k,{t:0,o:0});const g=m.get(k);g.t++;if(isOpen(i))g.o++});
+  const rows=[...m.entries()].sort((a,b)=>b[1].o-a[1].o||b[1].t-a[1].t||a[0].localeCompare(b[0]));const max=Math.max(1,...rows.map(r=>r[1].t));
+  $("chProject").innerHTML=rows.length?`<div class="prow phead"><span>Project / Model</span><span></span><span>Total</span><span>Ongoing</span><span>Closed</span></div>`+
+    rows.map(([k,g])=>`<button class="prow" data-p="${esc(k)}"><span class="pn">${esc(k)}</span><span class="pbar"><span class="po" style="width:${g.o/max*100}%"></span><span class="pc" style="width:${(g.t-g.o)/max*100}%"></span></span>
+      <span class="pv">${g.t}</span><span class="pv po-t">${g.o}</span><span class="pv pc-t">${g.t-g.o}</span></button>`).join("")
+    +`<div class="plegend"><span><i class="po"></i>Ongoing</span><span><i class="pc"></i>Closed</span><span class="days">Click a project to see its issues on the board</span></div>`:'<div class="days">No data</div>';
+  $("chProject").querySelectorAll("button.prow").forEach(b=>b.onclick=()=>{const k=b.dataset.p;$("q").value=k==="(No project)"?"":k;kpiFilter="";sevF.clear();view="board";lsSet("vqaView",view);render()});
+}
 function renderDash(){
+  renderProjects();
   const open=issues.filter(isOpen);
   const K=[["Total issues",issues.length],["Open",open.length],["Closed",issues.length-open.length],["8D overdue",issues.filter(overdue).length]];
   $("kpis").innerHTML=K.map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
