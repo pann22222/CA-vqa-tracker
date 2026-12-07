@@ -572,7 +572,7 @@ function luHTML(i){
 function cardHTML(i){
   const sv=SEV_SHORT[i.severity],a=actionOf(i),ph=(i.photos||[])[0];
   return `<div class="kc" draggable="true" data-id="${esc(i.id)}">
-    <div class="kt"><span class="id">${esc(String(i.id).replace(/^VQA-\d{4}-/,""))}</span><span class="tags">${i.waiver==="Requested"?'<span class="tag wv">Waiver pending</span>':""}${overdue(i)?'<span class="tag stale">8D overdue</span>':""}${sv?`<span class="tag ${sv}" title="${esc(i.severity)}">${sv}</span>`:""}</span></div>
+    <div class="kt"><span class="id">${esc(String(i.id).replace(/^VQA-\d{4}-/,""))}</span><span class="tags">${i.waiver==="Requested"&&isOpen(i)?'<span class="tag wv">Waiver pending</span>':""}${overdue(i)?'<span class="tag stale">8D overdue</span>':""}${sv?`<span class="tag ${sv}" title="${esc(i.severity)}">${sv}</span>`:""}</span></div>
     <div class="kbody"><div style="min-width:0"><div class="kp">${esc(i.partDesc||"(no description)")}</div>
       <div class="km">${esc(i.partNo||"No P/N")}${i.supplier?" · "+esc(i.supplier):""}</div>
       <div class="km"><span class="dot" style="background:${ACT_DOT[a]||ACT_DOT.Us}"></span>${a?"Action on: "+esc(a):"Closed"}</div></div>
@@ -906,7 +906,7 @@ function setupPhotoInputs(){
 }
 
 /* ---------- CA issue report slides (shared builder) ---------- */
-function actionOf(i){if(i.actionOn)return i.actionOn;const s=i.status||"";if(s==="Closed")return "";if(s==="Waiting for customer")return "Customer";if(/supplier|replacement/i.test(s))return "Supplier";return "Us"}
+function actionOf(i){const s=i.status||"";if(s==="Closed")return "";if(i.actionOn)return i.actionOn;if(s==="Waiting for customer")return "Customer";if(/supplier|replacement/i.test(s))return "Supplier";return "Us"}
 function trunc(s,n){s=String(s||"").replace(/\s+/g," ").trim();if(s.length<=n)return s;let c=s.slice(0,n-1);const sp=c.lastIndexOf(" ");if(sp>n*0.6)c=c.slice(0,sp);return c.replace(/[\s,;:.\-–]+$/,"")+"…"}
 function md(iso){if(!iso)return "";const m=String(iso).match(/^\d{4}-(\d{2})-(\d{2})$/);return m?m[1]+"/"+m[2]:iso}
 function splitRC(t){t=String(t||"").trim();if(!t)return ["",""];
