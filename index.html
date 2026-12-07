@@ -187,6 +187,9 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .wsTbl .x{border:0;background:none;color:var(--danger);cursor:pointer;font-size:16px}
 .wsTbl select{min-width:110px}
 .wrgrid select{border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card);color:var(--ink)}
+
+.atl .wk{display:inline-block;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:1px}
+.atl .wk.up{color:#b42318}.atl .wk.dn{color:#127a12}
 </style>
 </head>
 <body>
@@ -644,12 +647,13 @@ function renderDash(){
 function render(){
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
+  const wk0=mondayISO(),wk1=todayISO(),inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
   const A=[["open","Open issues",open.length,"#1f4e78","",!sevF.size&&!kpiFilter],
            ["Critical","Critical",sevN("Critical"),"#b42318","CR",sevF.has("Critical")],
            ["Major","Major",sevN("Major"),"#b26a00","MA",sevF.has("Major")],
            ["Minor","Minor",sevN("Minor"),"#5b6370","MI",sevF.has("Minor")],
            ["closed","Closed",closedN,"#27500a","",kpiFilter==="closed"]];
-  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?"Show all open":k==="closed"?"Show closed issues":"Open issues"}</span></button>`).join("");
+  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?`<span class="wk${newWk?" up":""}">+${newWk} new this week</span>`:k==="closed"?`<span class="wk${closedWk?" dn":""}">${closedWk} closed this week</span>`:"Open issues"}</span></button>`).join("");
   $("att").querySelectorAll(".at").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
     if(k==="open"){sevF.clear();kpiFilter=""}
     else if(k==="closed"){kpiFilter=kpiFilter==="closed"?"":"closed";sevF.clear()}
