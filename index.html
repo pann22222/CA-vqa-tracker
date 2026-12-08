@@ -600,6 +600,7 @@ function renderBoard(list){
   const shown=list.filter(i=>i.status!=="Closed"||withClosed());
   if(!issues.length){el.innerHTML=`<div class="empty">No issues in the Excel file yet. Add one with <b>+ New issue</b>.</div>`;return}
   if(!shown.length){el.innerHTML=`<div class="empty">No issues match these filters.</div>`;return}
+  const keepX={};el.querySelectorAll(".board").forEach(b=>keepX[b.dataset.g]=b.scrollLeft);const keepY=window.scrollY;
   const cols=boardCols(shown);
   const groups=groupBy==="customer"?[...new Set(shown.map(custOf))].sort((a,b)=>a===NOCUST?1:b===NOCUST?-1:a.localeCompare(b)):[null];
   el.innerHTML=groups.map(g=>{
@@ -607,9 +608,11 @@ function renderBoard(list){
     const sum=[`${op.length} open`,...["Us","Supplier","Customer"].map(a=>{const n=op.filter(i=>actionOf(i)===a).length;return n?`${n} waiting on ${a==="Us"?"us":a.toLowerCase()}`:""})].filter(Boolean).join(" · ");
     const isC=g!=null&&collapsed.has(g);
     return (g!=null?`<div class="grp"><button class="gtog" data-g="${esc(g)}" aria-expanded="${!isC}">${isC?"▸":"▾"} ${esc(g)}</button><span class="km">${sum}</span></div>`:"")+
-      (isC?"":`<div class="board">${cols.map(c=>{const cl=gl.filter(i=>(i.status||"")===c);
+      (isC?"":`<div class="board" data-g="${esc(g==null?"__all":g)}">${cols.map(c=>{const cl=gl.filter(i=>(i.status||"")===c);
         return `<div class="col" data-status="${esc(c)}"><div class="ch"><span>${esc(c||"No status")}</span><i>${cl.length}</i></div>${cl.map(cardHTML).join("")||'<div class="cempty">Drop a card here</div>'}</div>`}).join("")}</div>`);
   }).join("");
+  el.querySelectorAll(".board").forEach(b=>{const x=keepX[b.dataset.g];if(x)b.scrollLeft=x});
+  if(keepY)window.scrollTo(0,keepY);
   hydrate(el);
   el.querySelectorAll(".gtog").forEach(b=>b.onclick=()=>{const g=b.dataset.g;collapsed.has(g)?collapsed.delete(g):collapsed.add(g);render()});
   el.querySelectorAll(".kc").forEach(c=>{
