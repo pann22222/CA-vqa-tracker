@@ -1030,12 +1030,12 @@ async function exportDeck(list,opts){
   if(opts.saveCopy&&dirH){try{const r=await dirH.getDirectoryHandle("reports",{create:true});const h=await r.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(buf);await w.close()}catch(e){console.error(e);toast(`Downloaded ${name}, but couldn't also save a copy in "reports".`);return true}}
   toast(`Downloaded ${name}${opts.saveCopy?' (copy also saved in "reports")':""}`);return true
 }
-function weekDefault(){try{return localStorage.getItem("vqaWeek")||"WK"+isoWeek()}catch(e){return "WK"+isoWeek()}}
+function weekDefault(){const now="WK"+isoWeek();try{const v=JSON.parse(localStorage.getItem("vqaWeek2")||"null");return v&&v.iso===isoWeek()&&v.label?v.label:now}catch(e){return now}}
 $("expBtn").onclick=()=>{$("expWeek").value=weekDefault();$("expErr").textContent="";$("expDlg").classList.add("open")};
 $("expCancel").onclick=()=>$("expDlg").classList.remove("open");
 $("expGo").onclick=async()=>{
   const week=$("expWeek").value.trim();if(!week){$("expErr").textContent="Enter a week label, for example WK47.";return}
-  try{localStorage.setItem("vqaWeek",week)}catch(e){}
+  try{localStorage.setItem("vqaWeek2",JSON.stringify({label:week,iso:isoWeek()}))}catch(e){}
   const scope=document.querySelector('input[name="expScope"]:checked').value;
   const list=bySev((scope==="open"?issues.filter(isOpen):filtered()),"expSev").sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   if(!list.length){$("expErr").textContent="No issues match. Tick at least one severity, or change the scope.";return}
@@ -1753,7 +1753,7 @@ function wrBuild(inp){
   /* ---- deck ---- */
   const pres=new PptxGenJS();pres.layout="LAYOUT_16x9";pres.title=`${S.site} Weekly Report WK${week}`;
   const s1=buildSlide1(pres,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS},S);
-  {const slide=pres.addSlide();wrHeader(slide,pres,S,`IQC Status – Week ${iq&&iq.week?iq.week:week}`);
+  {const slide=pres.addSlide();wrHeader(slide,pres,S,`IQC Status – Week ${week}`);
     if(!iq||!iq.picture)wrMissing(slide,"IQC charts were not made - see the check list.");
     else{slide.addImage({data:iq.picture.url,x:wi(0.17),y:wi(WR_HEAD_H+0.1),w:wi(13.0),h:wi(13.0*iq.picture.h/iq.picture.w)});
       if(iq.ca!==null){const head=`*${S.site} LRR for this week was ${pyFixed(iq.ca,2)}%.`;const runs=[{text:head,options:{color:W_DARK}}];
@@ -1761,7 +1761,7 @@ function wrBuild(inp){
         slide.addText(runs,{x:wi(0.4),y:wi(6.95),w:wi(12.5),h:wi(0.45),fontFace:"Calibri",fontSize:wf(14),margin:0,valign:"top",isTextBox:true,objectName:"CA LRR note"})}
       slide.addNotes(`${S.site} LRR - WK${iq.week}\n`+iq.lines.join("\n"))}}
   const buList=bus(S.js);
-  buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${jsr?jsr.week:inp.jsWeek}`);
+  buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${week}`);
     const pic=jsr&&jsr.pictures[bu];if(!pic){wrMissing(slide,`JS picture for ${bu} was not made - see the check list.`);return}
     slide.addImage({data:pic.url,x:wi((13.333-12.9)/2),y:wi(WR_HEAD_H+0.08),w:wi(12.9),h:wi(12.9*pic.h/pic.w)});slide.addNotes(jsr.paragraphs[bu]||"")});
   if(inp.issueList&&inp.issueList.length){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,summary:true,detail:true},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
