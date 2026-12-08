@@ -199,6 +199,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
 .pbar{display:flex;height:10px;background:var(--line);border-radius:5px;overflow:hidden}.pbar span{display:block;height:100%}
 .po{background:#e8a33d}.pc{background:#6cc08b}
 .plegend{display:flex;gap:16px;align-items:center;font-size:12px;color:var(--sub);margin-top:8px;flex-wrap:wrap}.plegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+
+.wrmore{margin:-4px 0 12px;font-size:13px}.wrmore summary{cursor:pointer;color:var(--sub)}
 </style>
 </head>
 <body>
@@ -304,10 +306,13 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px"><div id="wrSetMsg" style="font-size:13px"></div><button class="btn small" id="wrSetBtn">Settings</button></div><input type="file" id="wrSetIn" accept=".json,application/json" class="hidden">
   <div class="wrgrid">
     <label>Report week<input id="wrWeek" type="number" min="1" max="53"></label>
-    <label>IQC folder week<input id="wrIqcWeek" type="number" min="1" max="53"></label>
-    <label>JS file week<input id="wrJsWeek" type="number" min="1" max="53"></label>
-    <label>IQC chart week <span class="days">(blank = latest)</span><input id="wrShowWeek" type="number" min="1" max="53"></label>
   </div>
+  <details class="wrmore"><summary>More options <span class="days">(normally leave blank: the newest data is used)</span></summary>
+    <div class="wrgrid" style="margin-top:8px">
+      <label>IQC folder week<input id="wrIqcWeek" type="number" min="1" max="53" placeholder="auto"></label>
+      <label>JS file week<input id="wrJsWeek" type="number" min="1" max="53" placeholder="auto"></label>
+      <label>IQC chart week<input id="wrShowWeek" type="number" min="1" max="53" placeholder="auto"></label>
+    </div></details>
   <div class="wrfold"><span>IQC reports folder</span><span id="wrDir_iqc"></span><button class="btn small" data-pick="iqc">Choose…</button></div>
   <div class="wrfold"><span>JS stock folder</span><span id="wrDir_js"></span><button class="btn small" data-pick="js">Choose…</button></div>
   <p class="days" style="margin:2px 0 12px">IQC: pick the folder that holds the weekly folders (for example "WK 47"), or the week folder itself. JS: pick the folder with the JS_Week files. Both are remembered.</p>
@@ -1689,6 +1694,7 @@ function wrMissing(slide,text){wTextbox(slide,0.5,3.4,12.3,1.0,text,18,{color:W_
 const wrIsData=n=>/\.(xlsx|xlsm|xls|csv)$/i.test(n)&&!n.startsWith("~$");
 function wrFileWeek(name){const stem=name.replace(/\.[^.]+$/,"");const nums=(stem.match(/\d+/g)||[]).map(Number).filter(n=>n>=1&&n<=53);return nums.length?nums[nums.length-1]:null}
 const newest=fs=>fs.reduce((a,b)=>b.lastModified>a.lastModified?b:a);
+function wrPrevWeek(wks,w){const lo=wks.filter(x=>x<w);if(lo.length)return Math.max(...lo);const hi=wks.filter(x=>x>w+26);return hi.length?Math.max(...hi):null}
 
 
 /* IQC chart window: 11 weeks moving with the IQC week (or fixed weekStart/weekEnd from settings) */
@@ -1724,6 +1730,7 @@ function wrBuild(inp){
     let ti=0,tr=0;const lines=[],per={};
     results.forEach(([name,res])=>{const lots=show?res.in_lots[show]:null;if(lots===null||lots===undefined){lines.push(`${name}: no data`);if(show)check(false,`IQC ${name}: no data for WK${show}`);return}
       const rej=res.rej_lot[show]||0;ti+=lots;tr+=rej;lines.push(`${name}: ${fmtComma(lots)} lots, ${fmtComma(rej)} reject (${pyFixed(rej/lots*100,2)}%)`);if(lots)per[name]=rej/lots*100});
+    if(inp.iqcFolderName)check(true,`IQC folder used: ${inp.iqcFolderName}`);
     let picture=null;try{if(results.length)picture=iqcChartPicture(results,IQ,weeks,show)}catch(e){check(false,`IQC: could not draw the charts (${e.message})`)}
     iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results};
   }
@@ -1732,9 +1739,9 @@ function wrBuild(inp){
   {const J=S.js;const files=(inp.jsFiles||[]).filter(f=>wrIsData(f.name)&&f.name.toUpperCase().includes(String(J.nameWord||"").toUpperCase()));
     const byWeek={};files.forEach(f=>{const w=wrFileWeek(f.name);if(w!==null)(byWeek[w]=byWeek[w]||[]).push(f)});
     if(!byWeek[inp.jsWeek])check(false,`JS: no file for week ${inp.jsWeek} in ${inp.jsFolderName||"the JS folder"} (e.g. JS_Week${inp.jsWeek}.xlsx)`);
-    else{const older=Object.keys(byWeek).map(Number).filter(w=>w<inp.jsWeek);
-      if(!older.length)check(false,`JS: no older file to compare with in ${inp.jsFolderName||"the JS folder"}`);
-      else{const tf=newest(byWeek[inp.jsWeek]),lf=newest(byWeek[Math.max(...older)]);
+    else{const prev=wrPrevWeek(Object.keys(byWeek).map(Number),inp.jsWeek);
+      if(prev===null)check(false,`JS: no older file to compare with in ${inp.jsFolderName||"the JS folder"}`);
+      else{const tf=newest(byWeek[inp.jsWeek]),lf=newest(byWeek[prev]);
         try{const rd=f=>wrRecords(wrSheet(wrReadBook(f.buf,f.name),/\.csv$/i.test(f.name)?0:J.sheet));
           const r=jsRun(rd(tf),rd(lf),J,`WK${inp.jsWeek}`,inp.today);const pics=jsPictures(r.t1,r.cur,r.drv,J);
           jsr={week:inp.jsWeek,sentence:r.sentence,paragraphs:r.paragraphs,pictures:pics,files:[tf.name,lf.name]};check(true,`JS: ${tf.name} vs ${lf.name}`)}
@@ -1787,7 +1794,7 @@ async function wrRenderFolders(){
 }
 async function wrOpen(){
   $("wrErr").textContent="";$("wrOut").classList.add("hidden");$("wrDlg").classList.add("open");
-  const w=isoWeek();if(!$("wrWeek").value){$("wrWeek").value=w;$("wrIqcWeek").value=w-1;$("wrJsWeek").value=w}
+  const w=isoWeek();if(!$("wrWeek").value)$("wrWeek").value=w;
   try{wrS=await wrLoadSettings()}catch(e){wrS=null;$("wrErr").textContent=e.message}
   $("wrSetMsg").innerHTML=(wrS?`Settings loaded from <b>weekly_settings.json</b> (${wrS.iqc.projects.length} IQC projects, ${bus(wrS.js).join(" / ")||"no BU"}).`
     :'<span class="err">No weekly_settings.json in your tracker folder yet.</span>')+' <label class="btn small" for="wrSetIn" style="margin-left:6px">Load settings file…</label>';
@@ -1803,25 +1810,31 @@ document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const k=
 $("wrClose").onclick=()=>$("wrDlg").classList.remove("open");
 $("wrBtn").onclick=wrOpen;
 async function wrList(dir){const out=[];for await(const [name,h] of dir.entries()){if(h.kind==="file"&&wrIsData(name)){const f=await h.getFile();out.push({name,lastModified:f.lastModified,file:f})}}return out}
-async function wrIqcFolder(root,week,S){
-  const files=await wrList(root);const yr=wrIqcWindow(S.iqc,+$("wrWeek").value,week,new Date()).year;const words=S.iqc.projects.map(p=>wrMatchWord(p,yr));
+async function wrIqcFolder(root,week,S,reportWeek){
+  const files=await wrList(root);const yr=wrIqcWindow(S.iqc,reportWeek,week||reportWeek,new Date()).year;const words=S.iqc.projects.map(p=>wrMatchWord(p,yr));
   if(files.some(f=>words.some(w=>f.name.toUpperCase().includes(w))))return root;   // the week folder itself was chosen
-  const want=norm(S.iqc.folderPattern.replace("{week}",week));let alt=null;
-  for await(const [name,h] of root.entries()){if(h.kind!=="directory")continue;if(norm(name)===want)return h;if(!alt&&wrFileWeek(name)===week)alt=h}
-  if(alt)return alt;throw new Error(`No "${S.iqc.folderPattern.replace("{week}",week)}" folder inside "${root.name}"`);
+  const subs=[];for await(const [name,h] of root.entries()){if(h.kind==="directory"){const w=wrFileWeek(name);if(w!==null)subs.push([w,name,h])}}
+  if(week){const want=norm(S.iqc.folderPattern.replace("{week}",week));const hit=subs.find(x=>norm(x[1])===want)||subs.find(x=>x[0]===week);
+    if(hit)return hit[2];throw new Error(`No "${S.iqc.folderPattern.replace("{week}",week)}" folder inside "${root.name}"`)}
+  if(!subs.length)throw new Error(`No week folders (like "${S.iqc.folderPattern.replace("{week}",reportWeek-1)}") inside "${root.name}"`);
+  const upTo=subs.filter(x=>x[0]<=reportWeek);const pick=(upTo.length?upTo:subs).reduce((a,b)=>b[0]>a[0]?b:a);   // newest week folder up to the report week
+  return pick[2];
 }
 $("wrGo").onclick=async()=>{
   const err=m=>{$("wrErr").textContent=m};err("");
   if(!wrS){err("Load weekly_settings.json first.");return}
   for(const k of ["iqc","js"])if(!wrDir[k]||await wrPerm(wrDir[k])!=="granted"){err(`Choose the ${k==="iqc"?"IQC reports":"JS stock"} folder and allow access first.`);return}
-  const week=+$("wrWeek").value,iqcWeek=+$("wrIqcWeek").value,jsWeek=+$("wrJsWeek").value;if(!week||!iqcWeek||!jsWeek){err("Enter the three week numbers.");return}
+  const week=+$("wrWeek").value;if(!week){err("Enter the report week.");return}const iqcIn=+$("wrIqcWeek").value||null,jsIn=+$("wrJsWeek").value||null;
   $("wrGo").disabled=true;$("wrGo").textContent="Making the report…";
   try{
-    const iqDir=await wrIqcFolder(wrDir.iqc,iqcWeek,wrS).catch(e=>{err(e.message);return null});
+    const iqDir=await wrIqcFolder(wrDir.iqc,iqcIn,wrS,week).catch(e=>{err(e.message);return null});
+    const iqcWeek=iqcIn||(iqDir?(wrFileWeek(iqDir.name)||week-1):week-1);
     const iqcFiles=[];if(iqDir)for(const f of await wrList(iqDir))iqcFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
     const jl=(await wrList(wrDir.js)).filter(f=>f.name.toUpperCase().includes(String(wrS.js.nameWord||"").toUpperCase()));
     const byW={};jl.forEach(f=>{const w=wrFileWeek(f.name);if(w!==null)(byW[w]=byW[w]||[]).push(f)});
-    const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const older=Object.keys(byW).map(Number).filter(w=>w<jsWeek);if(older.length)pick.push(newest(byW[Math.max(...older)]))}
+    const wks=Object.keys(byW).map(Number);const upTo=wks.filter(w=>w<=week);
+    const jsWeek=jsIn||(wks.length?(upTo.length?Math.max(...upTo):Math.max(...wks)):week);   // newest JS file up to the report week
+    const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const prev=wrPrevWeek(wks,jsWeek);if(prev!==null)pick.push(newest(byW[prev]))}
     const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
     let issueList=null,issueAssets=null;if($("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
