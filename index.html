@@ -1026,7 +1026,7 @@ async function loadAssets(list){
 async function exportDeck(list,opts){
   if(typeof PptxGenJS==="undefined"){toast("PowerPoint maker didn't load. Reopen the page.");return false}
   const pres=buildDeck(PptxGenJS,list,opts,await loadAssets(list));
-  const buf=await pres.write({outputType:"arraybuffer"});
+  const buf=await pptxClean(await pres.write({outputType:"arraybuffer"}));
   const name=`CA_Issue_Report_${opts.week.replace(/[^A-Za-z0-9_-]/g,"")}_${opts.tag||todayISO()}.pptx`;
   try{
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
@@ -1810,6 +1810,15 @@ document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const k=
 $("wrClose").onclick=()=>$("wrDlg").classList.remove("open");
 $("wrBtn").onclick=wrOpen;
 async function wrList(dir){const out=[];for await(const [name,h] of dir.entries()){if(h.kind==="file"&&wrIsData(name)){const f=await h.getFile();out.push({name,lastModified:f.lastModified,file:f})}}return out}
+// PowerPoint-safe output: pptxgenjs puts <a:pPr> after runs inside one paragraph (PowerPoint then "repairs" the file and can drop pictures), and writes folder entries into the zip.
+function pptxFixPara(x){return x.replace(/<a:p>([\s\S]*?)<\/a:p>/g,(m,b)=>{let seen=false;b=b.replace(/<a:pPr\b[^>]*\/>|<a:pPr\b[^>]*>[\s\S]*?<\/a:pPr>|<a:r>|<a:br\b|<a:fld\b/g,t=>{if(t.startsWith("<a:pPr")){if(seen)return "";seen=true;return t}seen=true;return t});return "<a:p>"+b+"</a:p>"})}
+async function pptxClean(buf){
+  const z=await JSZip.loadAsync(buf),out=new JSZip();
+  for(const [name,f] of Object.entries(z.files)){if(f.dir)continue;
+    if(/^ppt\/(slides|notesSlides|slideLayouts|slideMasters)\/[^/]+\.xml$/.test(name))out.file(name,pptxFixPara(await f.async("string")),{createFolders:false});
+    else out.file(name,await f.async("uint8array"),{createFolders:false})}
+  return out.generateAsync({type:"arraybuffer",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.presentationml.presentation"});
+}
 async function wrIqcFolder(root,week,S,reportWeek){
   const files=await wrList(root);const yr=wrIqcWindow(S.iqc,reportWeek,week||reportWeek,new Date()).year;const words=S.iqc.projects.map(p=>wrMatchWord(p,yr));
   if(files.some(f=>words.some(w=>f.name.toUpperCase().includes(w))))return root;   // the week folder itself was chosen
@@ -1839,7 +1848,7 @@ $("wrGo").onclick=async()=>{
     let issueList=null,issueAssets=null;if($("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
       showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,issueList,issueAssets,today:new Date()});
-    const buf=await r.pres.write({outputType:"arraybuffer"});const name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
+    const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));const name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
     $("wrSummary").value=r.summary;
     $("wrChecks").innerHTML=r.checks.map(([ok,m])=>`<li class="${ok?"agok":"ago"}">${ok?"OK":"!!"} ${esc(m)}</li>`).join("")+`<li>Overall status on slide 1: <b>${r.overall.toUpperCase()}</b></li>`;
