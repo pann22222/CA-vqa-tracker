@@ -1583,7 +1583,7 @@ function jsPictures(t1,cur,drv,J){
     const nTop=Math.max(Math.min(J.topSmall,df.length),1);let row1=Math.max(hTop(nTop),2.02+J.priorityTop*0.46+0.05),row2=hDrv(J.driverN);
     let H=2*M+H_SUM+G+row1+G+row2,W;if(H*ratio>=13.333)W=H*ratio;else{W=13.333;const ex=W/ratio-H;row1+=ex/2;row2+=ex/2;H=W/ratio}
     const c=new MCanvas(W,H,DPI),inner=W-2*M;
-    drawSummaryJS(c,t1,bu,buColor,M,M,inner,H_SUM,[sum(d,r=>r.QTY),sum(d,r=>r.QTY_LAST)],sum(d,r=>r.ITEMS_LAST));
+    drawSummaryJS(c,t1,bu,buColor,M,M,inner,H_SUM,[sum(d,r=>r.QTY),sum(d,r=>r.QTY_LAST)],sum(d,r=>r.ITEMS_LAST),{n:d.filter(r=>r.STATUS==="Removed").length,amt:sum(d.filter(r=>r.STATUS==="Removed"),r=>r.AMOUNT_LAST)});
     const y1=M+H_SUM+G,sumW=inner*0.22,left=inner-G-sumW,w1=left*0.32,w2=left-G-w1;
     drawTopJS(c,df,buColor,M,y1,w1,row1,d,J);drawPriorityJS(c,df,M+w1+G,y1,w2,row1,J);
     const y2=y1+row1+G;drawDriversJS(c,d,t1,bu,M,y2,left,row2,J);drawNeedsJS(c,df,M+left+G,y1,sumW,row1+G+row2,t1,bu,d,J);
@@ -1593,11 +1593,16 @@ function jsPictures(t1,cur,drv,J){
   });
   return out;
 }
-function drawSummaryJS(c,t1,bu,buColor,x,y,w,h,pcs,items){
+function drawSummaryJS(c,t1,bu,buColor,x,y,w,h,pcs,items,rem){
   c.card(x,y,w,h);const s=t1[bu],buW=1.10;c.key(x+0.20,y+h/2,buColor);c.text(x+0.44,y+h/2,bu,{fontsize:15,weight:"bold",color:JSC.INK});
   const an=s.AMOUNT,al=s.LAST_AMOUNT,nn=s.ITEM_COUNT,nl=items!==null?Math.trunc(items):nn,[qn,ql]=pcs;
   const tiles=[["Amount","$"+fmtComma(an),an-al,"$"+fmtComma(al),""],["Items",fmtComma(nn),nn-nl,fmtComma(nl),""],["Pieces",fmtComma(pyRound(qn)),pyRound(qn-ql),fmtComma(pyRound(ql))," pcs"]];
-  const tw=(w-buW)/3;tiles.forEach(([lab,val,chg,last,unit],i)=>{const tx=x+buW+i*tw;if(i)c.rect(tx,y+0.10,0.012,h-0.20,JSC.LINE);
+  const nt=rem?4:3,tw=(w-buW)/nt;
+  if(rem){const tx=x+buW+3*tw;c.rect(tx,y+0.10,0.012,h-0.20,JSC.LINE);c.text(tx+0.22,y+0.20,"REMOVED THIS WEEK",{fontsize:7.5,weight:"bold",color:JSC.INK2});
+    c.text(tx+0.22,y+h/2+0.10,`${fmtComma(rem.n)} item${rem.n!==1?"s":""}`,{fontsize:17,weight:"bold",color:JSC.INK});
+    c.text(tx+tw-0.20,y+h/2-0.02,rem.n?"−$"+fmtComma(pyRound(rem.amt)):"none",{fontsize:12.5,weight:"bold",color:rem.n?chgColor(-1):JSC.MUTED,ha:"right"});
+    c.text(tx+tw-0.20,y+h/2+0.20,"left the stock since last week",{fontsize:6.8,color:JSC.INK2,ha:"right"})}
+  tiles.forEach(([lab,val,chg,last,unit],i)=>{const tx=x+buW+i*tw;if(i)c.rect(tx,y+0.10,0.012,h-0.20,JSC.LINE);
     const arrow=chg>0?"▲":(chg<0?"▼":"●");c.text(tx+0.22,y+0.20,lab.toUpperCase(),{fontsize:7.5,weight:"bold",color:JSC.INK2});
     c.text(tx+0.22,y+h/2+0.10,val+unit,{fontsize:17,weight:"bold",color:JSC.INK});const ct=lab==="Amount"?_sd(chg):fmtSigned(chg)+unit;
     c.text(tx+tw-0.20,y+h/2-0.02,`${arrow} ${ct}`,{fontsize:12.5,weight:"bold",color:chgColor(chg),ha:"right"});
