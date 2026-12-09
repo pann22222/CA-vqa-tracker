@@ -960,7 +960,7 @@ function addIssueSlides(pres,list,opts,assets){
 
   /* summary */
   if(opts.summary){
-    const open=list.filter(isOpen);    const kp=["Total issues","NPI","MP","Open","Closed"];
+    const open=list.filter(isOpen);    const kp=["Total issues","MIL","VLRR","Open","Closed"];
     const rowH=i=>{const n=Math.max(2,Math.ceil(trunc(i.description,320).length/58));return 0.1+n*0.165};
     const chunks=[];let cur=[],hsum=0;const avail=3.55;
     list.forEach(i=>{const h=rowH(i);if(cur.length&&hsum+h>avail){chunks.push(cur);cur=[];hsum=0}cur.push(i);hsum+=h});if(cur.length||!chunks.length)chunks.push(cur);
