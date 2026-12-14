@@ -851,7 +851,7 @@ async function writeExcel(){
   if(!backedUp){try{const b=await dirH.getDirectoryHandle("backups",{create:true});const st=new Date().toISOString().slice(0,16).replace(/[-:T]/g,"");
       const bh=await b.getFileHandle(f.name.replace(/\.xlsx$/i,"")+"_backup_"+st+".xlsx",{create:true});const w=await bh.createWritable();await w.write(await f.arrayBuffer());await w.close();backedUp=true}catch(e){}}
   const wb=XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb,buildSheet(issues),"VQA Issues");
+  XLSX.utils.book_append_sheet(wb,buildSheet([...issues].sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9))),"VQA Issues");   // rows: Critical, then Major, then Minor (same order as before inside each)
   (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
   const buf=XLSX.write(wb,{bookType:"xlsx",type:"array",cellDates:true});
   const w=await fileH.createWritable();await w.write(buf);await w.close();
