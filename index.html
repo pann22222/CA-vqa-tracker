@@ -525,7 +525,7 @@ const FIELDS=[
  ["defectType","Defect type","select","defect"],["description","Description","textarea","defect"],["severity","Severity","select","defect"],["qtyReceived","Qty received","number","defect"],["qtyInspected","Qty inspected","number","defect"],["qtyDefective","Qty defective","number","defect"],["defectRate","Defect rate %","calc","defect"],["repeat","Repeat issue?","select","defect"],
  ["containment","Containment action","select","cont"],["qtyHold","Qty on hold","number","cont"],["waiver","Customer waiver","select","cont"],["waiverNo","Waiver no.","text","cont"],["impact","Production impact","select","cont"],
  ["scar","SCAR required?","select","scar"],["scarNo","SCAR / 8D no.","text","scar"],["dateSent","Date sent to supplier","date","scar"],["dueDate","8D due date","date","scar"],["replyDate","Supplier reply date","date","scar"],["rcCategory","Root cause category","select","scar"],["rootCause","Root cause and corrective action","textarea","scar"],["verification","Verification result","select","scar"],["cost","Cost / Chargeback","number","scar"],
- ["status","Status","select","track"],["actionOn","Action on","select","track"],["owner","Owner","text","track"],["nextStep","Next step","textarea","track"],["nextDue","Next step due","date","track"],["closedDate","Closed date","date","track"],["daysOpen","Days open","calc","track"],["timeline","Timeline / Notes","timeline","tl"]
+ ["status","Status","select","track"],["actionOn","Action on","select","track"],["owner","Owner","text","track"],["nextStep","Next step","textarea","track"],["nextDue","Next step due","date","track"],["closedDate","Closed date","date","track"],["daysOpen","Days open","calc","track"],["timeline","Timeline / Notes","timeline","tl"],["note","Note","note","photos"]
 ];
 const SEV_ORDER={Critical:0,Major:1,Minor:2};
 let issues=[], editing=null, isNew=false, kpiFilter="";
@@ -721,6 +721,7 @@ function input(f,v){
   if(t==="timeline"){
     const lines=String(v||"").split("\n").map(s=>s.trim()).filter(Boolean);
     return `<div class="f wide"><label>${label}</label><div class="tl">${lines.map(l=>`<div>${esc(l)}</div>`).join("")||'<span class="days">No updates yet</span>'}</div>
+      <div class="addrow"><input id="tlAdd" placeholder="Add today's update, e.g. Supplier sent 8D"><button class="btn small" type="button" id="tlBtn">Add</button></div>
       <details><summary>Edit full timeline text</summary><textarea id="${id}" style="margin-top:6px;min-height:120px;width:100%;border:1px solid var(--line2);border-radius:7px;padding:8px;background:var(--card)">${esc(v||"")}</textarea></details></div>`}
   if(t==="textarea")return `<div class="f wide"><label for="${id}">${label}</label><textarea id="${id}">${esc(v||"")}</textarea></div>`;
   if(t==="select"){const opts=[...CHOICES[k]];if(v&&!opts.includes(v))opts.push(v);return `<div class="f"><label for="${id}">${label}</label><select id="${id}"><option value=""></option>${opts.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("")}</select></div>`}
@@ -740,27 +741,21 @@ function openEditor(item){
   editing.photos=editing.photos||[];editing._added=[];editing._removed=[];
   $("form").innerHTML=`<div class="sum" id="sum"></div>`+SECTIONS.map(([s,t])=>s==="photos"?`<div class="sec sec-photos"><h4>${t}</h4><div class="thumbs" id="thumbs"></div>
     <div class="photobtns" id="photoBtns"><label class="btn small" for="camIn">Take photo</label><input type="file" id="camIn" accept="image/*" capture="environment" class="hidden">
-    <label class="btn small" for="galIn">Add from gallery</label><input type="file" id="galIn" accept="image/*" multiple class="hidden"><span class="err" id="photoErr"></span></div>${FIELDS.some(f=>f[0]==="timeline"&&active(f))?`<div class="notebox"><label for="tlAdd">Add update note</label>
-    <textarea id="tlAdd" rows="2" placeholder="Today's update, e.g. Supplier sent 8D. Press Enter to add"></textarea>
-    <div class="noterow"><span class="days" id="tlMsg">${isNew?"Saved to Excel when you press Save":"Saved to Excel right away, with today's date"}</span><button class="btn small primary" type="button" id="tlBtn">Add note</button></div></div>`:""}</div>`
+    <label class="btn small" for="galIn">Add from gallery</label><input type="file" id="galIn" accept="image/*" multiple class="hidden"><span class="err" id="photoErr"></span></div><div class="notebox"><label for="f_note">Note</label>
+    <textarea id="f_note" rows="3" placeholder="Note for this issue">${esc(editing.note||"")}</textarea>
+    <div class="noterow"><span class="days" id="noteMsg">${isNew?"Saved to Excel when you press Save":"Saved in the Note column of the Excel"}</span>${isNew?"":`<button class="btn small primary" type="button" id="noteBtn">Save note</button>`}</div></div></div>`
     :(FIELDS.some(f=>f[3]===s&&active(f))?`<div class="sec sec-${s}"><h4>${t}</h4><div class="grid">${FIELDS.filter(f=>f[3]===s&&active(f)).map(f=>input(f,editing[f[0]])).join("")}</div></div>`:"")).join("")
     +(extras.length?`<div class="sec"><h4>Other fields (from your Excel)</h4><div class="grid">${extras.map((h,ix)=>{const v=(editing.x||{})[h]??"";const long=String(v).length>60;
       return long?`<div class="f wide"><label for="xf_${ix}">${esc(h)}</label><textarea id="xf_${ix}">${esc(v)}</textarea></div>`:`<div class="f"><label for="xf_${ix}">${esc(h)}</label><input id="xf_${ix}" ${/date/i.test(h)?'type="date"':""} value="${esc(v)}"></div>`}).join("")}</div></div>`:"");
   renderThumbs();setupPhotoInputs();
   const upd=()=>{const tmp=readForm();renderSum(tmp);const r=rate(tmp),d=daysOpen(tmp);if($("f_defectRate"))$("f_defectRate").textContent=r==null?"—":Math.round(r*1000)/10+"%";if($("f_daysOpen"))$("f_daysOpen").textContent=d==null?"—":d};
   $("form").oninput=upd;upd();
-  if($("tlBtn")&&$("f_timeline")){
-    const showTl=v=>{const tl=$("form").querySelector(".tl");if(tl)tl.innerHTML=String(v).split("\n").map(x=>x.trim()).filter(Boolean).map(l=>`<div>${esc(l)}</div>`).join("")||'<span class="days">No updates yet</span>'};
-    $("tlBtn").onclick=async()=>{const v=$("tlAdd").value.replace(/\s*\n\s*/g," ").trim();if(!v)return;const d=new Date();
-      const line=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0")+" "+v;const add=t=>(String(t||"").trim()?String(t).trim()+"\n":"")+line;
-      const ta=$("f_timeline");ta.value=add(ta.value);showTl(ta.value);$("tlAdd").value="";
-      if(isNew){$("tlMsg").textContent="Note added. Press Save to save the issue to Excel.";return}
-      const id=editing.id;$("tlBtn").disabled=true;$("tlMsg").textContent="Saving…";
-      const ok=await commit(()=>{const it=issues.find(i=>i.id===id);if(it)it.timeline=add(it.timeline)});
-      $("tlBtn").disabled=false;const it=issues.find(i=>i.id===id);if(ok&&it){editing.timeline=it.timeline;ta.value=it.timeline;showTl(it.timeline)}
-      $("tlMsg").textContent=ok?`Note saved to Excel at ${new Date().toTimeString().slice(0,5)}`:"Not saved to Excel yet: close the Excel file if it's open, then press Save";
-      if(typeof upd==="function")upd()};
-    $("tlAdd").addEventListener("keydown",e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("tlBtn").click()}})}
+  if($("tlBtn")){$("tlBtn").onclick=()=>{const v=$("tlAdd").value.trim();if(!v)return;const d=new Date();const stamp=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0");const ta=$("f_timeline");ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+stamp+" "+v;$("tlAdd").value="";
+    const tl=$("form").querySelector(".tl");tl.innerHTML=ta.value.split("\n").filter(Boolean).map(l=>`<div>${esc(l)}</div>`).join("")};
+  $("tlAdd").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("tlBtn").click()}})}
+  if($("noteBtn")){$("noteBtn").onclick=async()=>{const v=$("f_note").value.trim(),id=editing.id;$("noteBtn").disabled=true;$("noteMsg").textContent="Saving…";
+    const ok=await commit(()=>{const it=issues.find(i=>i.id===id);if(it)it.note=v});editing.note=v;$("noteBtn").disabled=false;
+    $("noteMsg").textContent=ok?`Note saved to Excel at ${new Date().toTimeString().slice(0,5)}`:"Not saved to Excel yet: close the Excel file if it's open, then press Save"}}
   $("ov").classList.add("open");document.body.style.overflow="hidden";
 }
 function readForm(){const o={};FIELDS.forEach(([k,,t])=>{if(t==="calc")return;const el=$("f_"+k);if(!el)return;let v=el.value;if(t==="number")v=v===""?"":+v;else v=String(v).trim();o[k]=v});
@@ -804,7 +799,7 @@ async function findWorkbook(dir){
 }
 let headers=[], extras=[];
 const labelOf=k=>FIELDS.find(f=>f[0]===k)[1];
-const NEWF=["actionOn","timeline"];
+const NEWF=["actionOn","timeline","note"];
 const active=f=>f[0]==="id"||!headers.length||headers.includes(f[1])||NEWF.includes(f[0]);
 async function readExcel(){
   const f=await fileH.getFile();loadedMod=f.lastModified;
@@ -847,7 +842,7 @@ function buildSheet(list){
   });
   const last=cols.length-1,rows=Math.max(1,sorted.length);
   ws["!ref"]=XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows,c:last}});
-  ws["!cols"]=cols.map(h=>{const f=FIELDS.find(x=>x[1]===h);return {wch:!f?18:f[2]==="textarea"?40:f[2]==="timeline"?60:16}});
+  ws["!cols"]=cols.map(h=>{const f=FIELDS.find(x=>x[1]===h);return {wch:!f?18:f[2]==="textarea"||f[2]==="note"?40:f[2]==="timeline"?60:16}});
   ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:rows,c:last}})};
   return ws;
 }
