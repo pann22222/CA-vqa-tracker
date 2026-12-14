@@ -550,7 +550,7 @@ const ACT_DOT={Us:"#0c447c",Supplier:"#d85a30",Customer:"#7f77dd","":"#639922"};
 const NOCUST="(No customer)";
 const ls=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-let view=ls("vqaView","board"), groupBy=ls("vqaGroup","customer"), custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
+let view=ls("vqaView","board"), groupBy="none", custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
 const collapsed=new Set();
 const withClosed=()=>showClosed||kpiFilter==="closed";
 const p2=n=>String(n).padStart(2,"0");
@@ -701,7 +701,7 @@ function render(){
     (view!=="dash"?`<button class="chip${showClosed?" on":""}" id="closedT">Show closed</button>`:"")+
     (anyF?`<button class="chipclear" id="clearF">Clear filters</button>`:"");
   $("chips").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{custF=b.dataset.c;render()});
-  $("chips").querySelectorAll("[data-gb]").forEach(b=>b.onclick=()=>{groupBy=b.dataset.gb;lsSet("vqaGroup",groupBy);render()});
+  $("chips").querySelectorAll("[data-gb]").forEach(b=>b.onclick=()=>{groupBy=b.dataset.gb;render()});
   if($("closedT"))$("closedT").onclick=()=>{showClosed=!showClosed;render()};
   if($("clearF"))$("clearF").onclick=()=>{custF="";sevF.clear();kpiFilter="";$("q").value="";render()};
   ["vBoard","vTable","vDash"].forEach(id=>$(id).classList.add("hidden"));
