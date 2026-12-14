@@ -1858,7 +1858,7 @@ $("wrGo").onclick=async()=>{
     const jsWeek=jsIn||(wks.length?(upTo.length?Math.max(...upTo):Math.max(...wks)):week);   // newest JS file up to the report week
     const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const prev=wrPrevWeek(wks,jsWeek);if(prev!==null)pick.push(newest(byW[prev]))}
     const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
-    let issueList=null,issueAssets=null;if($("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
+    let issueList=null,issueAssets=null;if($("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
       showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,issueList,issueAssets,today:new Date()});
     const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));const name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
