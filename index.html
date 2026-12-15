@@ -680,7 +680,7 @@ function renderDash(){
 function render(){
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
-  const wk0=lastWedISO(),wk1=todayISO(),wkLbl=`since Wed ${+wk0.slice(5,7)}/${+wk0.slice(8)}`,inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
+  const wk0=lastWedISO(),wk1=todayISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
   const A=[["open","Open issues",open.length,"#1f4e78","",!sevF.size&&!kpiFilter],
            ["Critical","Critical",sevN("Critical"),"#b42318","CR",sevF.has("Critical")],
            ["Major","Major",sevN("Major"),"#b26a00","MA",sevF.has("Major")],
