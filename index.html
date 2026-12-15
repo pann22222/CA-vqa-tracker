@@ -562,6 +562,8 @@ function lastUpdate(i){
 function daysSince(i){const lu=lastUpdate(i);return lu?dayDiff(lu,todayISO()):null}
 function stale(i){const d=daysSince(i);return isOpen(i)&&d!=null&&d>=STALE_DAYS}
 function mondayISO(){const d=new Date();const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`}
+// report week runs from last Wednesday (the Wednesday before today) up to today
+function lastWedISO(){const d=new Date();const k=((d.getDay()+4)%7)||7;d.setDate(d.getDate()-k);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`}
 function thisWeek(i){const lu=lastUpdate(i);return !!lu&&lu>=mondayISO()&&lu<=todayISO()}
 const custOf=i=>i.customer||NOCUST;
 
@@ -678,13 +680,13 @@ function renderDash(){
 function render(){
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
-  const wk0=mondayISO(),wk1=todayISO(),inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
+  const wk0=lastWedISO(),wk1=todayISO(),wkLbl=`since Wed ${+wk0.slice(5,7)}/${+wk0.slice(8)}`,inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
   const A=[["open","Open issues",open.length,"#1f4e78","",!sevF.size&&!kpiFilter],
            ["Critical","Critical",sevN("Critical"),"#b42318","CR",sevF.has("Critical")],
            ["Major","Major",sevN("Major"),"#b26a00","MA",sevF.has("Major")],
            ["Minor","Minor",sevN("Minor"),"#5b6370","MI",sevF.has("Minor")],
            ["closed","Closed",closedN,"#27500a","",kpiFilter==="closed"]];
-  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?`<span class="wk${newWk?" up":""}">+${newWk} new this week</span>`:k==="closed"?`<span class="wk${closedWk?" dn":""}">${closedWk} closed this week</span>`:"Open issues"}</span></button>`).join("");
+  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?`<span class="wk${newWk?" up":""}">+${newWk} new ${wkLbl}</span>`:k==="closed"?`<span class="wk${closedWk?" dn":""}">${closedWk} closed ${wkLbl}</span>`:"Open issues"}</span></button>`).join("");
   $("att").querySelectorAll(".at").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
     if(k==="open"){sevF.clear();kpiFilter=""}
     else if(k==="closed"){kpiFilter=kpiFilter==="closed"?"":"closed";sevF.clear()}
