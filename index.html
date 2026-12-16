@@ -750,7 +750,7 @@ function renderSum(o){const el=$("sum");if(!el)return;const c=STATUS_COLOR[o.sta
   <div><span>Status</span><b><span class="pill" style="background:${c[0]};color:${c[1]}">${esc(o.status||"No status")}</span></b></div>
   <div><span>Severity · days open</span><b>${esc(o.severity||"—")} · ${d==null?"—":d}</b></div></div>`}
 function openEditor(item){
-  isNew=!item;editing=item?JSON.parse(JSON.stringify(item)):{id:nextId(),dateFound:todayISO(),status:"New",customer:"",waiver:"Not needed",actionOn:"Us"};
+  isNew=!item;editing=item?JSON.parse(JSON.stringify(item)):{id:nextId(),dateFound:todayISO(),status:"Verifying",customer:"",waiver:"Not needed",actionOn:"Us"};
   $("dTitle").textContent=isNew?"New issue":editing.id;$("formErr").textContent="";
   $("delBtn").classList.toggle("hidden",isNew);
   editing.photos=editing.photos||[];editing._added=[];editing._removed=[];
