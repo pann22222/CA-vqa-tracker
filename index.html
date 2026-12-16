@@ -555,7 +555,8 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let jumpClosed=false;   // after "Show closed": slide the board to the Closed column
 let view=ls("vqaView","board"), groupBy="none", custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
 const collapsed=new Set();
-const withClosed=()=>showClosed||kpiFilter==="closed";
+const withClosed=()=>!!showClosed||kpiFilter==="closed";
+const closedWkOnly=i=>showClosed==="week"&&kpiFilter!=="closed"&&!isOpen(i)&&!(i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=todayISO());   // "Closed this week" chip hides older closed cases
 const p2=n=>String(n).padStart(2,"0");
 function lastUpdate(i){
   const m=lastLine(i).match(/^(\d{1,2})\/(\d{1,2})(?:\s*[–\-~]\s*(\d{1,2})\/(\d{1,2}))?/);
@@ -577,6 +578,7 @@ function filtered(){
     if(sevF.size&&!sevF.has(i.severity))return false;
     if(kpiFilter==="closed"&&isOpen(i))return false;
     if(kpiFilter==="open"&&!isOpen(i))return false;
+    if(closedWkOnly(i))return false;
     if(q){const hay=FIELDS.map(f=>i[f[0]]).join(" ").toLowerCase();if(!hay.includes(q))return false}
     return true});
 }
@@ -704,11 +706,12 @@ function render(){
   $("chips").innerHTML=
     `<span class="cl" style="margin-left:0">Customer</span><button class="chip${!custF?" on":""}" data-c="">All</button>${custs.map(c=>`<button class="chip${custF===c?" on":""}" data-c="${esc(c)}">${esc(c)} <i>${cn(c)}</i></button>`).join("")}`+
     (view==="board"?`<span class="cl">Group rows</span><button class="chip${groupBy==="customer"?" on":""}" data-gb="customer">By customer</button><button class="chip${groupBy!=="customer"?" on":""}" data-gb="none">None</button>`:"")+
-    (view!=="dash"?`<button class="chip${showClosed&&kpiFilter!=="closed"?" on":""}" id="closedT">${showClosed&&kpiFilter!=="closed"?"✓ Open + closed":"Show closed too"}</button>`:"")+
+    (view!=="dash"?`<button class="chip${showClosed===true&&kpiFilter!=="closed"?" on":""}" id="closedT">${showClosed===true&&kpiFilter!=="closed"?"✓ Open + closed":"Show closed too"}</button><button class="chip${showClosed==="week"&&kpiFilter!=="closed"?" on":""}" id="closedW">${showClosed==="week"&&kpiFilter!=="closed"?"✓ ":""}Closed this week</button>`:"")+
     (anyF?`<button class="chipclear" id="clearF">Clear filters</button>`:"");
   $("chips").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{custF=b.dataset.c;render()});
   $("chips").querySelectorAll("[data-gb]").forEach(b=>b.onclick=()=>{groupBy=b.dataset.gb;render()});
-  if($("closedT"))$("closedT").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed=true}else showClosed=!showClosed;jumpClosed=showClosed;render()};   // open + closed together
+  if($("closedT"))$("closedT").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed=true}else showClosed=showClosed===true?false:true;jumpClosed=!!showClosed;render()};
+  if($("closedW"))$("closedW").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed="week"}else showClosed=showClosed==="week"?false:"week";jumpClosed=!!showClosed;render()};   // open + closed since last Wednesday   // open + closed together
   if($("clearF"))$("clearF").onclick=()=>{custF="";sevF.clear();kpiFilter="";$("q").value="";render()};
   ["vBoard","vTable","vDash"].forEach(id=>$(id).classList.add("hidden"));
   const list=filtered();
