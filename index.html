@@ -153,7 +153,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .tag.stale{background:#fdecea;color:#b42318}.tag.wv{background:#ece9fc;color:#3c3489}
 .grp{display:flex;align-items:center;gap:10px;margin:6px 2px 8px;flex-wrap:wrap}
 .gtog{border:0;background:none;font-size:15px;font-weight:600;cursor:pointer;padding:0;color:var(--ink)}
-.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(235px,1fr);gap:10px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
+.board{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(175px,1fr);gap:10px;overflow-x:auto;padding-bottom:6px;margin-bottom:16px}
 .col{background:var(--line);border-radius:10px;padding:8px;min-height:120px}
 .col.over{outline:2px dashed var(--accent);outline-offset:-2px}
 .ch{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:13px;padding:2px 4px 8px}
@@ -550,6 +550,7 @@ const ACT_DOT={Us:"#0c447c",Supplier:"#d85a30",Customer:"#7f77dd","":"#639922"};
 const NOCUST="(No customer)";
 const ls=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
+let jumpClosed=false;   // after "Show closed": slide the board to the Closed column
 let view=ls("vqaView","board"), groupBy="none", custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
 const collapsed=new Set();
 const withClosed=()=>showClosed||kpiFilter==="closed";
@@ -621,7 +622,7 @@ function renderBoard(list){
       (isC?"":`<div class="board" data-g="${esc(g==null?"__all":g)}">${cols.map(c=>{const cl=gl.filter(i=>(i.status||"")===c);
         return `<div class="col" data-status="${esc(c)}"><div class="ch"><span>${esc(c||"No status")}</span><i>${cl.length}</i></div>${cl.map(cardHTML).join("")||'<div class="cempty">Drop a card here</div>'}</div>`}).join("")}</div>`);
   }).join("");
-  el.querySelectorAll(".board").forEach(b=>{const x=keepX[b.dataset.g];if(x)b.scrollLeft=x});
+  el.querySelectorAll(".board").forEach(b=>{const x=keepX[b.dataset.g];if(x)b.scrollLeft=x;if(jumpClosed)b.scrollTo({left:b.scrollWidth,behavior:"smooth"})});jumpClosed=false;
   if(keepY)window.scrollTo(0,keepY);
   hydrate(el);
   el.querySelectorAll(".gtog").forEach(b=>b.onclick=()=>{const g=b.dataset.g;collapsed.has(g)?collapsed.delete(g):collapsed.add(g);render()});
@@ -700,11 +701,11 @@ function render(){
   $("chips").innerHTML=
     `<span class="cl" style="margin-left:0">Customer</span><button class="chip${!custF?" on":""}" data-c="">All</button>${custs.map(c=>`<button class="chip${custF===c?" on":""}" data-c="${esc(c)}">${esc(c)} <i>${cn(c)}</i></button>`).join("")}`+
     (view==="board"?`<span class="cl">Group rows</span><button class="chip${groupBy==="customer"?" on":""}" data-gb="customer">By customer</button><button class="chip${groupBy!=="customer"?" on":""}" data-gb="none">None</button>`:"")+
-    (view!=="dash"?`<button class="chip${showClosed?" on":""}" id="closedT">Show closed</button>`:"")+
+    (view!=="dash"?`<button class="chip${showClosed&&kpiFilter!=="closed"?" on":""}" id="closedT">${showClosed&&kpiFilter!=="closed"?"✓ Open + closed":"Show closed too"}</button>`:"")+
     (anyF?`<button class="chipclear" id="clearF">Clear filters</button>`:"");
   $("chips").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{custF=b.dataset.c;render()});
   $("chips").querySelectorAll("[data-gb]").forEach(b=>b.onclick=()=>{groupBy=b.dataset.gb;render()});
-  if($("closedT"))$("closedT").onclick=()=>{showClosed=!showClosed;render()};
+  if($("closedT"))$("closedT").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed=true}else showClosed=!showClosed;jumpClosed=showClosed;render()};   // open + closed together
   if($("clearF"))$("clearF").onclick=()=>{custF="";sevF.clear();kpiFilter="";$("q").value="";render()};
   ["vBoard","vTable","vDash"].forEach(id=>$(id).classList.add("hidden"));
   const list=filtered();
