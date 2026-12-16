@@ -196,7 +196,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .atl .wk{display:inline-block;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:1px}
 .atl .wk.up{color:#b42318}.atl .wk.dn{color:#127a12}
 
-.prow{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(0,2fr) 64px 72px 64px;gap:12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;text-align:left;font-size:13.5px;color:var(--ink)}
+.prow{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(0,2fr) 64px 72px 92px;gap:12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;text-align:left;font-size:13.5px;color:var(--ink)}
 button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
 .prow.phead{font-size:12px;color:var(--sub);font-weight:500;padding-top:0}.prow.phead span:nth-child(n+3){text-align:right}
 .pn{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pv{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
@@ -664,21 +664,24 @@ function renderTable(list){
   el.querySelectorAll("th").forEach(th=>th.onclick=()=>{const k=th.dataset.k;tSort=tSort.k===k?{k,dir:-tSort.dir}:{k,dir:k==="days"||k==="lu"?-1:1};render()});
   el.querySelectorAll("tbody tr").forEach(tr=>tr.onclick=()=>openEditor(issues.find(i=>i.id===tr.dataset.id)));
 }
+// Dashboard counts: all open issues + only the cases closed this week (since last Wednesday)
+const closedThisWeek=i=>!isOpen(i)&&!!i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=todayISO();
+const dashIssues=()=>issues.filter(i=>isOpen(i)||closedThisWeek(i));
 function renderProjects(){
-  const m=new Map();issues.forEach(i=>{const k=(i.project||"").trim()||"(No project)";if(!m.has(k))m.set(k,{t:0,o:0});const g=m.get(k);g.t++;if(isOpen(i))g.o++});
+  const m=new Map();dashIssues().forEach(i=>{const k=(i.project||"").trim()||"(No project)";if(!m.has(k))m.set(k,{t:0,o:0});const g=m.get(k);g.t++;if(isOpen(i))g.o++});
   const rows=[...m.entries()].sort((a,b)=>b[1].o-a[1].o||b[1].t-a[1].t||a[0].localeCompare(b[0]));const max=Math.max(1,...rows.map(r=>r[1].t));
-  $("chProject").innerHTML=rows.length?`<div class="prow phead"><span>Project / Model</span><span></span><span>Total</span><span>Ongoing</span><span>Closed</span></div>`+
+  $("chProject").innerHTML=rows.length?`<div class="prow phead"><span>Project / Model</span><span></span><span>Total</span><span>Ongoing</span><span>Closed this week</span></div>`+
     rows.map(([k,g])=>`<button class="prow" data-p="${esc(k)}"><span class="pn">${esc(k)}</span><span class="pbar"><span class="po" style="width:${g.o/max*100}%"></span><span class="pc" style="width:${(g.t-g.o)/max*100}%"></span></span>
       <span class="pv">${g.t}</span><span class="pv po-t">${g.o}</span><span class="pv pc-t">${g.t-g.o}</span></button>`).join("")
-    +`<div class="plegend"><span><i class="po"></i>Ongoing</span><span><i class="pc"></i>Closed</span><span class="days">Click a project to see its issues on the board</span></div>`:'<div class="days">No data</div>';
+    +`<div class="plegend"><span><i class="po"></i>Ongoing</span><span><i class="pc"></i>Closed this week</span><span class="days">Click a project to see its issues on the board</span></div>`:'<div class="days">No data</div>';
   $("chProject").querySelectorAll("button.prow").forEach(b=>b.onclick=()=>{const k=b.dataset.p;$("q").value=k==="(No project)"?"":k;kpiFilter="";sevF.clear();view="board";lsSet("vqaView",view);render()});
 }
 function renderDash(){
   renderProjects();
-  const open=issues.filter(isOpen);
-  const K=[["Total issues",issues.length],["Open",open.length],["Closed",issues.length-open.length],["8D overdue",issues.filter(overdue).length]];
+  const open=issues.filter(isOpen),cw=issues.filter(closedThisWeek);
+  const K=[["Open + closed this week",open.length+cw.length],["Open",open.length],["Closed this week",cw.length],["8D overdue",issues.filter(overdue).length]];
   $("kpis").innerHTML=K.map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
-  const st={};[...CHOICES.status,...new Set(issues.map(i=>i.status).filter(Boolean))].forEach(s=>{if(st[s]!=null)return;const n=issues.filter(i=>i.status===s).length;if(n)st[s]=n});
+  const st={};[...CHOICES.status,...new Set(issues.map(i=>i.status).filter(Boolean))].forEach(s=>{if(st[s]!=null)return;const n=dashIssues().filter(i=>i.status===s).length;if(n)st[s==="Closed"?"Closed this week":s]=n});
   bars($("chStatus"),st,()=>{});
   bars($("chSupplier"),count("supplier",true),k=>{$("q").value=k==="(blank)"?"":k;view="board";render()});
   bars($("chDefect"),count("defectType",true),k=>{$("q").value=k==="(blank)"?"":k;view="board";render()});
