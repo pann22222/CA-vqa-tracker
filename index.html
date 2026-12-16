@@ -516,9 +516,11 @@ const CHOICES={
  verification:["Pending","Effective","Not effective"],
  stage:["NPI","Pilot","MP"],
  actionOn:["Us","Supplier","Customer"],
- status:["Verifying","Waiting for rework","Waiting for customer","Waiting for supplier 8D","Waiting for replacement","Closed"]
+ status:["Verifying","Waiting for rework","Waiting for customer","Waiting for supplier","Closed"]
 };
-const STATUS_COLOR={"New":["#eceef1","#444b55"],"Containment":["#fdf0d5","#7a4b00"],"Waiting for customer":["#ece9fc","#3c3489"],"Waiting for supplier 8D":["#fbe7df","#8a3415"],"Waiting for replacement":["#e3eefa","#0c447c"],"Waiting for rework":["#fbeaf0","#72243e"],"Verifying":["#dcf3ea","#085041"],"Closed":["#e4f1d6","#27500a"]};
+// 8D and replacement waits are one status now
+const STATUS_MERGE={"Waiting for supplier 8D":"Waiting for supplier","Waiting for replacement":"Waiting for supplier"};
+const STATUS_COLOR={"New":["#eceef1","#444b55"],"Containment":["#fdf0d5","#7a4b00"],"Waiting for customer":["#ece9fc","#3c3489"],"Waiting for supplier":["#fbe7df","#8a3415"],"Waiting for supplier 8D":["#fbe7df","#8a3415"],"Waiting for replacement":["#e3eefa","#0c447c"],"Waiting for rework":["#fbeaf0","#72243e"],"Verifying":["#dcf3ea","#085041"],"Closed":["#e4f1d6","#27500a"]};
 const SECTIONS=[["photos","Photos"],["tl","Timeline"],["basic","Basic info"],["material","Material and supplier"],["defect","Defect details"],["cont","Containment and customer waiver"],["scar","Supplier corrective action (8D / SCAR)"],["track","Tracking"]];
 // key, Excel header, type, section  (order = Excel column order)
 const FIELDS=[
@@ -690,6 +692,7 @@ function renderDash(){
   bars($("chDefect"),count("defectType",true),k=>{$("q").value=k==="(blank)"?"":k;view="board";render()});
 }
 function render(){
+  issues.forEach(i=>{if(STATUS_MERGE[i.status])i.status=STATUS_MERGE[i.status]});
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
   const wk0=lastWedISO(),wk1=todayISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
@@ -829,9 +832,10 @@ async function readExcel(){
   if(cs){const aoa=XLSX.utils.sheet_to_json(cs,{header:1,defval:""});const hd=aoa[0]||[];
     hd.forEach((h,ci)=>{const f=FIELDS.find(x=>x[1]===String(h).trim());if(!f||!(f[0] in CHOICES))return;const vals=[];
       for(let r=1;r<aoa.length;r++){const v=String(aoa[r][ci]??"").trim();if(!v)break;vals.push(v)}if(vals.length)CHOICES[f[0]]=vals})}
-  CHOICES.status=CHOICES.status.filter(v=>v!=="New");   // "New" is no longer used (new issues start as Verifying)
+  CHOICES.status=[...new Set(CHOICES.status.filter(v=>v!=="New").map(v=>STATUS_MERGE[v]||v))];   // "New" is no longer used (new issues start as Verifying)
   const rows=XLSX.utils.sheet_to_json(ws,{defval:""});
   return rows.map(r=>{const o={};FIELDS.forEach(([k,label,t])=>{if(t==="calc")return;let v=r[label];if(t==="date")v=toISO(v);else if(t==="number")v=(v===""||v==null)?"":+v;else v=v instanceof Date?toISO(v):String(v??"").trim();o[k]=v});
+    if(STATUS_MERGE[o.status])o.status=STATUS_MERGE[o.status];   // old names become "Waiting for supplier" (saved that way next time)
     o.photos=String(r[PHOTO_COL]||"").split(/[;\n]/).map(s=>s.trim()).filter(Boolean);
     o.x={};extras.forEach(h=>{const v=r[h];o.x[h]=v instanceof Date?toISO(v):typeof v==="number"?v:String(v??"").trim()});
     return o}).filter(o=>o.id);
