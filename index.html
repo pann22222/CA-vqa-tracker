@@ -552,7 +552,7 @@ const ACT_DOT={Us:"#0c447c",Supplier:"#d85a30",Customer:"#7f77dd","":"#639922"};
 const NOCUST="(No customer)";
 const ls=(k,d)=>{try{return localStorage.getItem(k)||d}catch(e){return d}};
 const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
-let jumpClosed=false;   // after "Show closed": slide the board to the Closed column
+let jumpClosed=false, projF="";   // projF: project picked on the dashboard ("(No project)" = blank project)   // after "Show closed": slide the board to the Closed column
 let view=ls("vqaView","board"), groupBy="none", custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
 const collapsed=new Set();
 const withClosed=()=>!!showClosed||kpiFilter==="closed";
@@ -579,6 +579,7 @@ function filtered(){
     if(kpiFilter==="closed"&&isOpen(i))return false;
     if(kpiFilter==="open"&&!isOpen(i))return false;
     if(closedWkOnly(i))return false;
+    if(projF&&((i.project||"").trim()||"(No project)")!==projF)return false;
     if(q){const hay=FIELDS.map(f=>i[f[0]]).join(" ").toLowerCase();if(!hay.includes(q))return false}
     return true});
 }
@@ -674,7 +675,7 @@ function renderProjects(){
     rows.map(([k,g])=>`<button class="prow" data-p="${esc(k)}"><span class="pn">${esc(k)}</span><span class="pbar"><span class="po" style="width:${g.o/max*100}%"></span><span class="pc" style="width:${(g.t-g.o)/max*100}%"></span></span>
       <span class="pv">${g.t}</span><span class="pv po-t">${g.o}</span><span class="pv pc-t">${g.t-g.o}</span></button>`).join("")
     +`<div class="plegend"><span><i class="po"></i>Ongoing</span><span><i class="pc"></i>Closed this week</span><span class="days">Click a project to see its issues on the board</span></div>`:'<div class="days">No data</div>';
-  $("chProject").querySelectorAll("button.prow").forEach(b=>b.onclick=()=>{const k=b.dataset.p;$("q").value=k==="(No project)"?"":k;kpiFilter="";sevF.clear();view="board";lsSet("vqaView",view);render()});
+  $("chProject").querySelectorAll("button.prow").forEach(b=>b.onclick=()=>{projF=b.dataset.p;$("q").value="";custF="";kpiFilter="";sevF.clear();showClosed="week";view="board";lsSet("vqaView",view);render()});
 }
 function renderDash(){
   renderProjects();
@@ -705,17 +706,19 @@ function render(){
   // chips
   const custs=[...new Set(issues.map(custOf))].sort((a,b)=>a===NOCUST?1:b===NOCUST?-1:a.localeCompare(b));
   const cn=c=>issues.filter(i=>custOf(i)===c&&(isOpen(i)||showClosed)).length;
-  const anyF=custF||sevF.size||kpiFilter||$("q").value;
+  const anyF=custF||sevF.size||kpiFilter||projF||$("q").value;
   $("chips").innerHTML=
     `<span class="cl" style="margin-left:0">Customer</span><button class="chip${!custF?" on":""}" data-c="">All</button>${custs.map(c=>`<button class="chip${custF===c?" on":""}" data-c="${esc(c)}">${esc(c)} <i>${cn(c)}</i></button>`).join("")}`+
     (view==="board"?`<span class="cl">Group rows</span><button class="chip${groupBy==="customer"?" on":""}" data-gb="customer">By customer</button><button class="chip${groupBy!=="customer"?" on":""}" data-gb="none">None</button>`:"")+
     (view!=="dash"?`<button class="chip${showClosed===true&&kpiFilter!=="closed"?" on":""}" id="closedT">${showClosed===true&&kpiFilter!=="closed"?"✓ Open + closed":"Show closed too"}</button><button class="chip${showClosed==="week"&&kpiFilter!=="closed"?" on":""}" id="closedW">${showClosed==="week"&&kpiFilter!=="closed"?"✓ ":""}Closed this week</button>`:"")+
+    (projF?`<button class="chip on" id="projX" title="Show all projects">Project: ${esc(projF)} ✕</button>`:"")+
     (anyF?`<button class="chipclear" id="clearF">Clear filters</button>`:"");
   $("chips").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{custF=b.dataset.c;render()});
   $("chips").querySelectorAll("[data-gb]").forEach(b=>b.onclick=()=>{groupBy=b.dataset.gb;render()});
   if($("closedT"))$("closedT").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed=true}else showClosed=showClosed===true?false:true;jumpClosed=!!showClosed;render()};
   if($("closedW"))$("closedW").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed="week"}else showClosed=showClosed==="week"?false:"week";jumpClosed=!!showClosed;render()};   // open + closed since last Wednesday   // open + closed together
-  if($("clearF"))$("clearF").onclick=()=>{custF="";sevF.clear();kpiFilter="";$("q").value="";render()};
+  if($("projX"))$("projX").onclick=()=>{projF="";render()};
+  if($("clearF"))$("clearF").onclick=()=>{custF="";sevF.clear();kpiFilter="";projF="";$("q").value="";render()};
   ["vBoard","vTable","vDash"].forEach(id=>$(id).classList.add("hidden"));
   const list=filtered();
   if(view==="table"){$("vTable").classList.remove("hidden");renderTable(list)}
