@@ -163,7 +163,8 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .kc:hover{border-color:var(--line2)}.kc.dragging{opacity:.4}
 .kt{display:flex;justify-content:space-between;align-items:center;gap:6px}.tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
 .kbody{display:flex;justify-content:space-between;gap:8px;margin-top:3px}
-.kp{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.km{font-size:12px;color:var(--sub)}
+.kc{min-width:0;overflow:hidden}.kbody>div{flex:1}
+.kp{font-weight:600;overflow-wrap:anywhere}.km{font-size:12px;color:var(--sub);overflow-wrap:anywhere}
 .kth{display:block;width:100%;height:130px;border-radius:7px;object-fit:cover;background:var(--line);margin:6px 0 2px}
 .kmore{position:relative}.kmore b{position:absolute;right:6px;bottom:8px;background:rgba(0,0,0,.6);color:#fff;font-size:11px;font-weight:600;padding:1px 7px;border-radius:9px}
 .klu{margin-top:6px;border-top:1px dashed var(--line);padding-top:5px;font-size:12px}
@@ -597,7 +598,7 @@ function cardHTML(i){
     <div class="kt"><span class="id">${esc(String(i.id).replace(/^VQA-\d{4}-/,""))}</span><span class="tags">${i.waiver==="Requested"&&isOpen(i)?'<span class="tag wv">Waiver pending</span>':""}${overdue(i)?'<span class="tag stale">8D overdue</span>':""}${sv?`<span class="tag ${sv}" title="${esc(i.severity)}">${sv}</span>`:""}</span></div>
     ${ph?`<div class="kmore"><img class="kth" data-photo="${esc(ph)}" alt="Photo of ${esc(i.id)}">${i.photos.length>1?`<b>+${i.photos.length-1}</b>`:""}</div>`:""}
     <div class="kbody"><div style="min-width:0"><div class="kp">${esc(i.partDesc||"(no description)")}</div>
-      <div class="km">${esc(i.partNo||"No P/N")}${i.supplier?" · "+esc(i.supplier):""}</div>
+      <div class="km">${esc(i.partNo||"No P/N")}${i.supplier?" · "+esc(String(i.supplier).replace(/\s*,\s*/g,", ")):""}</div>
       <div class="km"><span class="dot" style="background:${ACT_DOT[a]||ACT_DOT.Us}"></span>${a?"Action on: "+esc(a):"Closed"}</div></div>
 </div>
     ${luHTML(i)}</div>`;
