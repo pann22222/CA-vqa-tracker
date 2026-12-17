@@ -292,6 +292,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
 <div class="dialog" id="expDlg"><div class="box">
   <h3 style="margin:0 0 12px;font-size:16px">Export slides</h3>
   <div class="f" style="margin-bottom:12px"><label for="expWeek">Week label</label><input id="expWeek" style="border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card)"></div>
+  <div class="f" style="margin-bottom:12px"><label for="expMil">MIL – IQC reject lots this week <span class="days" id="expMilHint"></span></label><input id="expMil" type="number" min="0" placeholder="blank = type it in PowerPoint" style="border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card)"></div>
   <div style="display:grid;gap:6px;margin-bottom:12px;font-size:14px">
     <label><input type="radio" name="expScope" value="open" checked> All open issues</label>
     <label><input type="radio" name="expScope" value="filtered"> Only issues shown with current filters</label>
@@ -1002,6 +1003,10 @@ function splitRC(t){t=String(t||"").trim();if(!t)return ["",""];
 function statusLines(i,n){return String(i.timeline||"").split("\n").map(s=>s.trim()).filter(Boolean).slice(-n).reverse().map(l=>{const m=l.match(/^(\S*\d\S*)\s+(.*)$/);return m?[m[1],m[2]]:["",l]})}
 function isoWeek(d=new Date()){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
 
+// Summary-slide numbers: MIL = IQC reject lots of the week (all IQC projects); VLRR = open + closed this week on the tracker;
+// Open = open on the tracker; Closed = MIL + closed this week; Total issues = MIL + VLRR. Without MIL, MIL / Closed / Total stay blank.
+function issueKpis(mil){const o=issues.filter(isOpen).length,c=issues.filter(closedThisWeek).length,v=o+c,m=(mil===""||mil==null||!Number.isFinite(+mil))?null:+mil;
+  return {"Total issues":m===null?"":m+v,"MIL":m===null?"":m,"VLRR":v,"Open":o,"Closed":m===null?"":m+c}}
 function buildDeck(PG,list,opts,assets){const pres=new PG();pres.layout="LAYOUT_16x9";pres.title="CA issue report "+opts.week;addIssueSlides(pres,list,opts,assets);return pres}
 function addIssueSlides(pres,list,opts,assets){
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",RED="A32D2D",F="Calibri";
@@ -1027,8 +1032,8 @@ function addIssueSlides(pres,list,opts,assets){
     for(let p=0;p<pages;p++){
       const s=pres.addSlide();header(s,`${opts.week} summary${pages>1?`  (${p+1}/${pages})`:""}`);
       kp.forEach((l,k)=>{const x=0.4+k*1.87;s.addShape(pres.shapes.RECTANGLE,{x,y:0.78,w:1.72,h:0.62,fill:{color:BOX},line:{color:BOX}});
-        // number left blank to type in PowerPoint (filled box keeps it easy to click)
-        s.addText(" ",{x:x+0.08,y:0.79,w:1.56,h:0.36,fontFace:F,fontSize:20,bold:true,color:NAVY,valign:"middle",margin:[0,4,0,4],fill:{color:BOX},isTextBox:true,objectName:"Number "+l});
+        // number filled from opts.kpi; blank boxes can be typed in PowerPoint
+        s.addText(String((opts.kpi||{})[l]??"")||" ",{x:x+0.08,y:0.79,w:1.56,h:0.36,fontFace:F,fontSize:20,bold:true,color:NAVY,valign:"middle",margin:[0,4,0,4],fill:{color:BOX},isTextBox:true,objectName:"Number "+l});
         tb(s,l,{x:x+0.12,y:1.14,w:1.5,h:0.22,fontSize:9.5,color:SUB,valign:"middle"})});
       const hdr=["ID","Part / P/N","Vendor","Issue","Action on","Status","Days"].map(t=>({text:t,options:{bold:true,color:"FFFFFF",fill:{color:NAVY}}}));
       const rows=chunks[p].map(i=>{const a=actionOf(i),c=ACT[a]||ACT.Us,d=daysOpen(i);
@@ -1095,7 +1100,9 @@ async function exportDeck(list,opts){
   toast(`Downloaded ${name}${opts.saveCopy?' (copy also saved in "reports")':""}`);return true
 }
 function weekDefault(){const now="WK"+isoWeek();try{const v=JSON.parse(localStorage.getItem("vqaWeek2")||"null");return v&&v.iso===isoWeek()&&v.label?v.label:now}catch(e){return now}}
-$("expBtn").onclick=()=>{$("expWeek").value=weekDefault();$("expErr").textContent="";$("expDlg").classList.add("open")};
+$("expBtn").onclick=()=>{let m=null;try{m=JSON.parse(localStorage.getItem("vqaMil")||"null")}catch(e){}
+  $("expMil").value=m&&Number.isFinite(m.mil)?m.mil:"";$("expMilHint").textContent=m&&Number.isFinite(m.mil)?`(from the last weekly report, IQC WK${m.week})`:"(make the weekly report once to fill it in)";
+  $("expWeek").value=weekDefault();$("expErr").textContent="";$("expDlg").classList.add("open")};
 $("expCancel").onclick=()=>$("expDlg").classList.remove("open");
 $("expGo").onclick=async()=>{
   const week=$("expWeek").value.trim();if(!week){$("expErr").textContent="Enter a week label, for example WK47.";return}
@@ -1104,7 +1111,7 @@ $("expGo").onclick=async()=>{
   const list=bySev((scope==="open"?issues.filter(isOpen):filtered()),"expSev").sort((a,b)=>String(a.id).localeCompare(String(b.id)));
   if(!list.length){$("expErr").textContent="No issues match. Tick at least one severity, or change the scope.";return}
   $("expGo").disabled=true;$("expGo").textContent="Exporting…";
-  const ok=await exportDeck(list,{week,summary:true,detail:$("expDetail").checked,saveCopy:$("expSave").checked});
+  const ok=await exportDeck(list,{week,summary:true,detail:$("expDetail").checked,saveCopy:$("expSave").checked,kpi:issueKpis($("expMil").value.trim())});
   $("expGo").disabled=false;$("expGo").textContent="Export";if(ok)$("expDlg").classList.remove("open");
 };
 $("expOneBtn").onclick=async()=>{
@@ -1796,7 +1803,8 @@ function wrBuild(inp){
       const rej=res.rej_lot[show]||0;ti+=lots;tr+=rej;lines.push(`${name}: ${fmtComma(lots)} lots, ${fmtComma(rej)} reject (${pyFixed(rej/lots*100,2)}%)`);if(lots)per[name]=rej/lots*100});
     if(inp.iqcFolderName)check(true,`IQC folder used: ${inp.iqcFolderName}`);
     let picture=null;try{if(results.length)picture=iqcChartPicture(results,IQ,weeks,show)}catch(e){check(false,`IQC: could not draw the charts (${e.message})`)}
-    iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results};
+    iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results,rej:show?tr:null};
+    if(show){lsSet("vqaMil",JSON.stringify({week:show,mil:tr}));check(true,`MIL (IQC reject lots WK${show}): ${tr}`)}
   }
   /* ---- JS ---- */
   let jsr=null;
@@ -1835,7 +1843,7 @@ function wrBuild(inp){
   buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${week}`);
     const pic=jsr&&jsr.pictures[bu];if(!pic){wrMissing(slide,`JS picture for ${bu} was not made - see the check list.`);return}
     slide.addImage({data:pic.url,x:wi((13.333-12.9)/2),y:wi(WR_HEAD_H+0.08),w:wi(12.9),h:wi(12.9*pic.h/pic.w)});slide.addNotes(jsr.paragraphs[bu]||"")});
-  if(inp.issueList&&inp.issueList.length){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,summary:true,detail:true},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
+  if(inp.issueList&&inp.issueList.length){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,summary:true,detail:true,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   return {pres,summary,checks,overall:s1.overall,iq,jsr};
