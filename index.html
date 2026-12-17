@@ -1796,6 +1796,10 @@ function wrBuild(inp){
       results.push([p.name,res])}
     const have=[];results.forEach(([,r])=>weeks.forEach(w=>{if(r.in_lots[w]!==null)have.push(w)}));
     const show=IQ.showWeek||inp.showWeek||(have.length?Math.max(...have):null);
+    // MIL = reject lots of the REPORT week, all IQC projects added (read before later weeks are cut from the charts)
+    const rw=parseInt(String(week).replace(/\D/g,""),10);let mil=null;
+    if(Number.isFinite(rw)){const got=results.filter(([,r])=>r.in_lots[rw]!=null);if(got.length)mil=results.reduce((a,[,r])=>a+(r.rej_lot[rw]||0),0);
+      if(mil===null)check(false,`MIL: no IQC data for report week WK${rw} - MIL left blank`);else{lsSet("vqaMil",JSON.stringify({week:rw,mil}));check(true,`MIL (IQC reject lots WK${rw}, ${got.length} project${got.length!==1?"s":""}): ${mil}`)}}
     results.forEach(([,res])=>weeks.forEach(w=>{if(show!==null&&w>show)for(const k in res)res[k][w]=null;
       if(IQ.commonTarget!==null&&IQ.commonTarget!==undefined)res.target[w]=res.in_lots[w]!==null?IQ.commonTarget:null}));
     let ti=0,tr=0;const lines=[],per={};
@@ -1803,8 +1807,7 @@ function wrBuild(inp){
       const rej=res.rej_lot[show]||0;ti+=lots;tr+=rej;lines.push(`${name}: ${fmtComma(lots)} lots, ${fmtComma(rej)} reject (${pyFixed(rej/lots*100,2)}%)`);if(lots)per[name]=rej/lots*100});
     if(inp.iqcFolderName)check(true,`IQC folder used: ${inp.iqcFolderName}`);
     let picture=null;try{if(results.length)picture=iqcChartPicture(results,IQ,weeks,show)}catch(e){check(false,`IQC: could not draw the charts (${e.message})`)}
-    iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results,rej:show?tr:null};
-    if(show){lsSet("vqaMil",JSON.stringify({week:show,mil:tr}));check(true,`MIL (IQC reject lots WK${show}): ${tr}`)}
+    iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results,rej:mil};
   }
   /* ---- JS ---- */
   let jsr=null;
