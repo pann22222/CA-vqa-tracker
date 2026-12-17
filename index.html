@@ -382,7 +382,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <label>Incoming LRR target (%)<input id="ws_inT" type="number" step="any"></label>
     <label>VLRR target (%)<input id="ws_vlT" type="number" step="any"></label>
     <label>NPI 2 yellow from (lots)<input id="ws_a19Y" type="number"></label>
-    <label>NPI 2 red from (lots)<input id="ws_a19R" type="number"></label></div></div>
+    <label>NPI 2 red from (lots)<input id="ws_a19R" type="number"></label>
+    <label>JS red when up (%) or more<input id="ws_jsUp" type="number" step="any"></label></div></div>
   <details class="wsSec"><summary style="cursor:pointer;font-size:13px;color:var(--sub)">Advanced: edit the settings file text</summary>
     <textarea id="ws_json" spellcheck="false" style="width:100%;min-height:220px;margin-top:8px;font:12px/1.45 'IBM Plex Mono',monospace;border:1px solid var(--line2);border-radius:8px;padding:8px;background:var(--card);color:var(--ink)"></textarea>
     <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn small" id="ws_applyJson">Use this text</button></div></details>
@@ -1186,7 +1187,7 @@ const WR_DEFAULTS={
       plantToBu:{},topN:5,driverN:5,topSmall:5,oldestN:5,priorityTop:3,balanceShare:0.3,soonDays:14,oldDays:90,highAmount:5000,
       flatPct:0.02,paraTop:1,noActionText:"No action recorded",lastListLabel:null},
   slide1:{cpLrrTarget:0.5,incomingLrrTarget:0.5,vlrrTarget:0.5,rejectLotYellow:3,rejectLotRed:5,a19RejectYellow:1,a19RejectRed:3,
-          jsDropGreen:10,jsItemsGreen:3,jsFlatPct:1,jsFlatAmount:1000,shortenJs:true,sitePattern:"\\b(CA\\d+)\\b",
+          jsDropGreen:10,jsItemsGreen:3,jsFlatPct:1,jsFlatAmount:1000,jsUpRedPct:10,shortenJs:true,sitePattern:"\\b(CA\\d+)\\b",
           titles:{cp:"{npi1} Incoming Abnormality",quality:"Incoming & Line Quality",js:"JS Inventory Update"}}
 };
 function wrMerge(a,b){const o=Array.isArray(a)?[...a]:{...a};for(const k in (b||{})){const v=b[k];o[k]=(v&&typeof v==="object"&&!Array.isArray(v)&&a&&typeof a[k]==="object"&&!Array.isArray(a[k]))?wrMerge(a[k],v):v}return o}
@@ -1497,6 +1498,12 @@ function shortenJs(text,T){
     if(d.added)parts.push(`${d.added} item${d.added!==1?"s":""} added`);
     if(parts.length)lines.push(`${n}: `+parts.join(" · "))}
   return lines.length?lines.join("\n"):text}
+// JS colour from the numbers, per BU: went down = green, almost no change = yellow, small increase = yellow, big increase (≥ jsUpRedPct %) = red; worst BU wins
+function judgeJsNum(gv,T){const o=["green","yellow","red"];let w=0;const notes=[];
+  for(const [bu,v] of Object.entries(gv)){const last=v.amount-v.change,pct=last?v.change/last*100:(v.change?100:0);
+    const flat=Math.abs(pct)<T.jsFlatPct||Math.abs(v.change)<T.jsFlatAmount;const c=flat?1:v.change<0?0:pct>=(T.jsUpRedPct??10)?2:1;
+    notes.push(`${bu} ${v.change>=0?"+":""}${fmtComma(v.change)} (${pyFixed(pct,1)}%) ${flat?"almost no change":v.change<0?"down":"up"} → ${o[c]}`);w=Math.max(w,c)}
+  return [o[w],[],notes]}
 function judgeJs(text,T){const notes=[],sp=[];let items=0;
   for(const m of text.matchAll(/(\d+)\s*(?:JS\s+)?(?:items?|parts?|項|顆|款)\s*(?:\w+\s+){0,2}?(?:removed|移出)|移出\s*(\d+)/gi))items+=parseInt(m[1]||m[2],10);
   let drops=[...text.matchAll(/-\s*(\d+(?:\.\d+)?)\s*%/g)].map(m=>Math.abs(parseFloat(m[1])));
@@ -1548,7 +1555,7 @@ function buildSlide1(pres,d,S){
   const jsFull=d.js||"";if(T.shortenJs&&jsFull)d.js=shortenJs(jsFull,T);
   const npiLabel=S.npi1.label||S.npi1.project||"NPI";
   const items={cp:[T.titles.cp.replace("{npi1}",npiLabel),d.cp||"",t=>judgeCp(t,T,npiLabel)],a19:[S.npi2.title,d.a19||"",t=>judgeRejectLots(t,T)],
-    quality:[T.titles.quality,d.quality||"",t=>judgeQuality(t,T)],js:[T.titles.js,d.js||"",t=>judgeJs(t,T)]};
+    quality:[T.titles.quality,d.quality||"",t=>judgeQuality(t,T)],js:[T.titles.js,d.js||"",t=>d.jsNum?judgeJsNum(d.jsNum,T):judgeJs(t,T)]};
   const results={},notes=[];
   for(const key in items){const [title,text,rule]=items[key];let [st,sp,why]=rule(text);if(key==="js"&&text!==jsFull){const r=rule(jsFull);st=r[0];why=r[2]}
     results[key]=[title,text,st,sp];notes.push(`${title}: ${st.toUpperCase()} - `+why.join("; "))}
@@ -1842,7 +1849,7 @@ function wrBuild(inp){
   const summary=`NPI Performance: 1. ${cpS} 2. ${a19S}\nMP Performance: 1. ${qS} 2. ${jsS}`;
   /* ---- deck ---- */
   const pres=new PptxGenJS();pres.layout="LAYOUT_16x9";pres.title=`${S.site} Weekly Report WK${week}`;
-  const s1=buildSlide1(pres,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS},S);
+  const s1=buildSlide1(pres,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS,jsNum:jsr?jsr.gv:null},S);
   {const slide=pres.addSlide();wrHeader(slide,pres,S,`IQC Status – Week ${week}`);
     if(!iq||!iq.picture)wrMissing(slide,"IQC charts were not made - see the check list.");
     else{slide.addImage({data:iq.picture.url,x:wi(0.17),y:wi(WR_HEAD_H+0.1),w:wi(13.0),h:wi(13.0*iq.picture.h/iq.picture.w)});
@@ -2137,7 +2144,7 @@ function wsFill(S){wsDraft=S;
   $("ws_npi1Label").value=S.npi1.label||"";$("ws_npi2Label").value=S.npi2.label||"";$("ws_npi2Title").value=S.npi2.title||"";$("ws_npi2Input").value=S.npi2.inputLabel||"";
   $("ws_jsWord").value=S.js.nameWord||"";$("ws_jsSheet").value=S.js.sheet??"";$("ws_oldDays").value=S.js.oldDays??90;$("ws_high").value=S.js.highAmount??"";
   $("ws_plants").innerHTML="";const pl=Object.entries(S.js.plantToBu||{});pl.forEach(([c,b])=>wsPlantRow(c,b));if(!pl.length)wsPlantRow();
-  const T=S.slide1;$("ws_cpT").value=T.cpLrrTarget;$("ws_inT").value=T.incomingLrrTarget;$("ws_vlT").value=T.vlrrTarget;$("ws_a19Y").value=T.a19RejectYellow;$("ws_a19R").value=T.a19RejectRed;
+  const T=S.slide1;$("ws_cpT").value=T.cpLrrTarget;$("ws_inT").value=T.incomingLrrTarget;$("ws_vlT").value=T.vlrrTarget;$("ws_a19Y").value=T.a19RejectYellow;$("ws_a19R").value=T.a19RejectRed;$("ws_jsUp").value=T.jsUpRedPct??10;
   $("ws_json").value=JSON.stringify(wsCollect(),null,2);$("wsErr").textContent=""}
 function wsCollect(){const S=JSON.parse(JSON.stringify(wsDraft||WR_DEFAULTS));
   S.companyLabel=$("ws_company").value.trim();S.site=$("ws_site").value.trim()||"CA";S.iqc.folderPattern=$("ws_folder").value.trim()||"WK {week}";S.iqc.caTarget=wsNum("ws_caTarget");
@@ -2148,7 +2155,7 @@ function wsCollect(){const S=JSON.parse(JSON.stringify(wsDraft||WR_DEFAULTS));
   S.npi2={project:$("ws_npi2p").value,label:$("ws_npi2Label").value.trim()||"NPI 2 projects",title:$("ws_npi2Title").value.trim()||"NPI 2 Projects",inputLabel:$("ws_npi2Input").value.trim()};
   S.js.nameWord=$("ws_jsWord").value.trim();S.js.sheet=$("ws_jsSheet").value.trim()||0;S.js.oldDays=wsNum("ws_oldDays")??90;S.js.highAmount=wsNum("ws_high");
   S.js.plantToBu={};[...$("ws_plants").querySelectorAll("tr")].forEach(tr=>{const c=tr.querySelector('[data-k="code"]').value.trim(),b=tr.querySelector('[data-k="bu"]').value.trim();if(c&&b)S.js.plantToBu[c]=b});
-  const T=S.slide1;T.cpLrrTarget=wsNum("ws_cpT")??0.5;T.incomingLrrTarget=wsNum("ws_inT")??0.5;T.vlrrTarget=wsNum("ws_vlT")??0.5;T.a19RejectYellow=wsNum("ws_a19Y")??1;T.a19RejectRed=wsNum("ws_a19R")??3;
+  const T=S.slide1;T.cpLrrTarget=wsNum("ws_cpT")??0.5;T.incomingLrrTarget=wsNum("ws_inT")??0.5;T.vlrrTarget=wsNum("ws_vlT")??0.5;T.a19RejectYellow=wsNum("ws_a19Y")??1;T.jsUpRedPct=wsNum("ws_jsUp")??10;T.a19RejectRed=wsNum("ws_a19R")??3;
   return S}
 $("wrSetBtn").onclick=()=>{if(!dirH){$("wrErr").textContent="Connect your tracker folder first.";return}wsFill(wrS||wrMerge(WR_DEFAULTS,{}));$("wsDlg").classList.add("open")};
 $("wsCancel").onclick=()=>$("wsDlg").classList.remove("open");
