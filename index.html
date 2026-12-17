@@ -1183,7 +1183,7 @@ const WR_DEFAULTS={
       cols:{type:"TRANS_TYPE",plant:"PLANT",amt:"TTL_AMT",part:"PARTS_NO",supp:"SUPPLIER_CODE",qty:"QTY",reason:"REJECT_REASON",
             desc:"DESCRP",action:"ACTION_SOLUTION",inv:"INV_NO",date:"ACT_UPDT"},
       plantToBu:{},topN:5,driverN:5,topSmall:5,oldestN:5,priorityTop:3,balanceShare:0.3,soonDays:14,oldDays:90,highAmount:5000,
-      flatPct:0.02,paraTop:3,noActionText:"No action recorded",lastListLabel:null},
+      flatPct:0.02,paraTop:1,noActionText:"No action recorded",lastListLabel:null},
   slide1:{cpLrrTarget:0.5,incomingLrrTarget:0.5,vlrrTarget:0.5,rejectLotYellow:3,rejectLotRed:5,a19RejectYellow:1,a19RejectRed:3,
           jsDropGreen:10,jsItemsGreen:3,jsFlatPct:1,jsFlatAmount:1000,shortenJs:true,sitePattern:"\\b(CA\\d+)\\b",
           titles:{cp:"{npi1} Incoming Abnormality",quality:"Incoming & Line Quality",js:"JS Inventory Update"}}
@@ -1418,17 +1418,17 @@ function jsParagraph(t1,bu,d,J,weekLabel){
   const mean=(a,f)=>a.length?sum(a,f)/a.length:NaN;const many=(n,one,more)=>n===1?one:more;const head=`Based on the review of ${wk} ${bu} JS stock, `;
   const dtxt=(rows,word)=>{const out=rows.map(r=>`${_label(r,40)}: ${word} by ${_fmt(Math.abs(r.CHANGE))}`);return out.length?out.slice(0,-1).join(", ")+(out.length>1?", and ":"")+out[out.length-1]:""};
   if(Math.abs(pct)<J.flatPct){let t=head+"the total amount stayed about the same, as increases and decreases balanced out.";
-    const ups=nlargest(d.filter(r=>r.CHANGE>0),J.paraTop,r=>r.CHANGE),downs=nsmallest(d.filter(r=>r.CHANGE<0),J.paraTop,r=>r.CHANGE);
-    if(ups.length)t+=" The main increases were "+dtxt(ups,"Increased")+".";if(downs.length)t+=" The main decreases were "+dtxt(downs,"Decreased")+".";return t}
+    const ups=nlargest(d.filter(r=>r.CHANGE>0),1,r=>r.CHANGE),downs=nsmallest(d.filter(r=>r.CHANGE<0),1,r=>r.CHANGE);
+    if(ups.length)t+=" The main increase was "+dtxt(ups,"Increased")+".";if(downs.length)t+=" The main decrease was "+dtxt(downs,"Decreased")+".";return t}
   const up=ch>0,tw=up?"increased":"decreased";
   const cnt=itemsNow===itemsLast?"with the same item count":((itemsNow>itemsLast)===up?`along with a ${up?"higher":"lower"} item count`:`despite a ${up?"lower":"higher"} item count`);
   let text;
   if(up){let why;if(newAmt>=upAmt){const hv=nw.length&&mean(nw,r=>r.AMOUNT)>avg;why=`${many(nw.length,"a","several")} ${hv?"high-value ":""}${many(nw.length,"item was","items were")} added compared with ${lastList}`}else why="existing items went up in quantity or value";
-    const main=nlargest(d.filter(r=>r.CHANGE>0),J.paraTop,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The increase is primarily driven by "+dtxt(main,"Increased")+". ";
+    const main=nlargest(d.filter(r=>r.CHANGE>0),1,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The increase is primarily driven by "+dtxt(main,"Increased")+". ";
     if(rem.length||downAmt)text+=downAmt?`In contrast, ${rem.length} removed ${many(rem.length,"item","items")} and lower values on existing items took away ${_fmt(remAmt+downAmt)}, which was not enough to offset the increase.`:`In contrast, ${rem.length} removed ${many(rem.length,"item","items")} took away ${_fmt(remAmt)}, which was not enough to offset the increase.`;
     else text+="In contrast, no items were removed this week, so nothing offset the increase."}
   else{let why;if(remAmt>=downAmt){const hv=rem.length&&mean(rem,r=>r.AMOUNT_LAST)>avg;why=`${many(rem.length,"a","several")} ${hv?"high-value ":""}${many(rem.length,"component was","components were")} removed from ${lastList}`}else why="existing items went down in quantity or value";
-    const main=nsmallest(d.filter(r=>r.CHANGE<0),J.paraTop,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The reduction is primarily driven by "+dtxt(main,"Decreased")+". ";
+    const main=nsmallest(d.filter(r=>r.CHANGE<0),1,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The reduction is primarily driven by "+dtxt(main,"Decreased")+". ";
     if(nw.length){const np=Math.trunc(sum(nw,r=>r.NO_PRICE));const low=rem.length&&mean(nw,r=>r.AMOUNT)<mean(rem,r=>r.AMOUNT_LAST);const desc=[];if(low)desc.push("mostly low-cost");if(np)desc.push(`${np} with missing pricing data`);
       const extra=desc.length?` (${desc.join(" and ")})`:"";
       text+=remAmt>=downAmt?`In contrast, the ${nw.length} newly added ${many(nw.length,"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the impact of the removed items.`:`In contrast, the ${nw.length} newly added ${many(nw.length,"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the reduction.`}
