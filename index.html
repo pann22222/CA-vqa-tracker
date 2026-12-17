@@ -1026,7 +1026,7 @@ function addIssueSlides(pres,list,opts,assets){
   /* summary */
   if(opts.summary){
     const open=list.filter(isOpen);    const kp=["Total issues","MIL","VLRR","Open","Closed"];
-    const rowH=i=>{const n=Math.max(2,Math.ceil(trunc(i.description,320).length/53));return 0.1+n*0.165};
+    const rowH=i=>{const v=String(i.supplier||"").replace(/\s*,\s*/g,", ");const n=Math.max(2,Math.ceil(trunc(i.description,320).length/62),Math.ceil(v.length/14));return 0.1+n*0.165};
     const chunks=[];let cur=[],hsum=0;const avail=3.55;
     list.forEach(i=>{const h=rowH(i);if(cur.length&&hsum+h>avail){chunks.push(cur);cur=[];hsum=0}cur.push(i);hsum+=h});if(cur.length||!chunks.length)chunks.push(cur);
     const pages=chunks.length;
@@ -1036,11 +1036,11 @@ function addIssueSlides(pres,list,opts,assets){
         // number filled from opts.kpi; blank boxes can be typed in PowerPoint
         s.addText(String((opts.kpi||{})[l]??"")||" ",{x:x+0.08,y:0.79,w:1.56,h:0.36,fontFace:F,fontSize:20,bold:true,color:NAVY,valign:"middle",margin:[0,4,0,4],fill:{color:BOX},isTextBox:true,objectName:"Number "+l});
         tb(s,l,{x:x+0.12,y:1.14,w:1.5,h:0.22,fontSize:9.5,color:SUB,valign:"middle"})});
-      const hdr=["ID","Model","Part / P/N","Vendor","Issue","Action on","Status"].map(t=>({text:t,options:{bold:true,color:"FFFFFF",fill:{color:NAVY}}}));
-      const rows=chunks[p].map(i=>{const a=actionOf(i),c=ACT[a]||ACT.Us;
+      const hdr=["ID","Model","Part / P/N","Vendor","Issue","Status"].map(t=>({text:t,options:{bold:true,color:"FFFFFF",fill:{color:NAVY}}}));
+      const rows=chunks[p].map(i=>{
         return [{text:String(i.id).replace(/^VQA-\d{4}-/,""),options:{bold:true}},{text:i.project||"—"},{text:trunc(i.partDesc,22)+"\n"+(i.partNo||"")},{text:i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"—"},{text:trunc(i.description,320)},
-          {text:a||"Closed",options:{bold:true,color:c[1],fill:{color:c[0]}}},{text:i.status||"—"}]});
-      s.addTable([hdr,...rows],{x:0.4,y:1.55,w:9.2,colW:[0.45,0.85,1.5,1.0,3.0,0.9,1.5],fontFace:F,fontSize:9,color:INK,border:{type:"solid",pt:0.5,color:LINE},valign:"middle",rowH:[0.36,...chunks[p].map(rowH)],margin:[2,4,2,4]});
+          {text:i.status||"—"}]});
+      s.addTable([hdr,...rows],{x:0.4,y:1.55,w:9.2,colW:[0.45,0.85,1.5,1.1,3.8,1.5],fontFace:F,fontSize:9,color:INK,border:{type:"solid",pt:0.5,color:LINE},valign:"middle",rowH:[0.36,...chunks[p].map(rowH)],margin:[2,4,2,4]});
       const custs=[...new Set(list.map(i=>i.customer).filter(Boolean))];
       tb(s,custs.length===1?"Customer: "+custs[0]+" for all issues":" ",{x:0.4,y:5.3,w:9.2,h:0.2,fontSize:8.5,color:SUB});
     }
