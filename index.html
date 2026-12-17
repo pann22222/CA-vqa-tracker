@@ -1857,7 +1857,7 @@ function wrBuild(inp){
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
-  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null};
+  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,jsParas:jsr?bus(S.js).map(b=>String(jsr.paragraphs[b]||"").replace(/^Based on the review of\s+/i,"")).filter(Boolean).join(" "):""};
   return {pres,summary,checks,overall:s1.overall,iq,jsr,gvqa};
 }
 
@@ -1939,6 +1939,8 @@ async function gvqaOpen(buf){
     str(doc,ref,s){const x=G.cell(doc,ref);G.clear(x);x.setAttribute("t","inlineStr");const is=doc.createElementNS(XNS,"is"),t=doc.createElementNS(XNS,"t");
       t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");t.textContent=String(s);is.appendChild(t);x.appendChild(is)},
     num(doc,ref,n){if(n===null||n===undefined||n===""||!Number.isFinite(+n))return G.str(doc,ref,n==null?"":String(n));const x=G.cell(doc,ref);G.clear(x);x.removeAttribute("t");const v=doc.createElementNS(XNS,"v");v.textContent=String(+n);x.appendChild(v)},
+    fx(doc,ref){const c=G.cell(doc,ref,false);const f=c&&c.getElementsByTagNameNS(XNS,"f")[0];return f?f.textContent:""},
+    setF(doc,ref,f){const x=G.cell(doc,ref);G.clear(x);x.removeAttribute("t");const e=doc.createElementNS(XNS,"f");e.textContent=f;x.appendChild(e)},
     find(doc,test){const out=[];for(const c of doc.getElementsByTagNameNS(XNS,"c")){const r=c.getAttribute("r");if(test(G.text(doc,r).trim(),r))out.push(r)}return out},
     async save(){const S=new XMLSerializer(),head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
       for(const k in docs)z.file(sheets[k],head+S.serializeToString(docs[k]).replace(/^<\?xml[^>]*\?>\s*/,""));
@@ -1977,7 +1979,21 @@ async function gvqaFill(buf,D){
       const c0=refSplit(h)[0],v=D.js[bu],L=k=>colLet(c0+k)+n;
       G.num(sh,L(0),v.items);G.num(sh,L(1),v.removed);G.num(sh,L(2),v.qty);
       if(v.change<0){G.num(sh,L(3),-v.change);G.str(sh,L(4),"NA")}else if(v.change>0){G.str(sh,L(3),"NA");G.num(sh,L(4),v.change)}else{G.str(sh,L(3),"NA");G.str(sh,L(4),"NA")}
-      G.num(sh,L(5),v.amount);done.push(`JS stock ${wk} ${bu}: ${fmtComma(v.items)} items, ${v.removed} reduced, total $${fmtComma(v.amount)}`)}}
+      G.num(sh,L(5),v.amount);done.push(`JS stock ${wk} ${bu}: ${fmtComma(v.items)} items, ${v.removed} reduced, total $${fmtComma(v.amount)}`)}
+    /* chart tables under the log (header row starts with "BU"): add this week's column and point the site's BU rows at the new log row */
+    for(const hb of G.find(sh,(t,r)=>t==="BU"&&refSplit(r)[1]>5)){const [lc,hr]=refSplit(hb);
+      const cols=[];for(let c=lc+1;c<lc+60;c++){const t=G.text(sh,colLet(c)+hr).replace(/\s/g,"").toUpperCase();if(!/^WK\d*$/.test(t))break;cols.push([c,t])}
+      if(!cols.length)continue;let col=(cols.find(([,t])=>t===wk.toUpperCase()||t==="WK"+D.week)||cols.find(([,t])=>t==="WK")||[])[0];
+      if(!col){miss.push(`JS stock: no free week column in the table at ${hb}`);continue}
+      G.str(sh,colLet(col)+hr,wk);let nb=0;
+      for(let r=hr+1;r<hr+12;r++){const lab=G.text(sh,colLet(lc)+r).trim();if(!lab)break;if(!Object.keys(D.js).some(b=>b.toUpperCase()===lab.toUpperCase()))continue;
+        let src="";for(const [c] of cols){const f=G.fx(sh,colLet(c)+r);const m=/^\$?([A-Z]+)\$?\d+$/.exec(f.replace(/^=/,""));if(m){src=m[1];break}}
+        if(!src){miss.push(`JS stock: can't tell which column ${lab} at row ${r} uses`);continue}
+        G.setF(sh,colLet(col)+r,`${src}${n}`);nb++}
+      if(nb)done.push(`JS stock table at ${hb}: ${wk} column ${colLet(col)} → row ${n}`)}
+    /* site summary text box (cell starting with "<site> (Wkly) Summary") */
+    const sm=G.find(sh,t=>new RegExp("^"+site+"\\s*\\(Wkly\\)\\s*Summary","i").test(t))[0];
+    if(sm&&D.jsParas){const first=G.text(sh,sm).split("\n")[0];G.str(sh,sm,`${first}\n${D.jsParas}`);done.push(`JS stock summary text (${sm}) updated`)}}
   else if(!sh)miss.push('No "JS stock" sheet');else miss.push("JS stock: no JS data this week");
   /* CA score sheet: week, month, LRR value / score / sentence */
   sh=await G.sheet(site);
