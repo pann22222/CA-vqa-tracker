@@ -279,6 +279,16 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   </div>
 </div>
 <div class="dialog" id="dlg"><div class="box"><p id="dlgText"></p><div class="row"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgYes">OK</button></div></div></div>
+<div class="dialog" id="wkDlg"><div class="box">
+  <h3 style="margin:0 0 6px;font-size:16px">Which days count as "this week"</h3>
+  <p class="days" style="margin:0 0 14px">Used for "new / closed this week", the Closed this week button and the Dashboard. Saved in this browser.</p>
+  <div style="display:grid;grid-template-columns:52px 1fr 1fr;gap:8px;align-items:center;font-size:14px;margin-bottom:10px">
+    <b>From</b><select id="wkSd"></select><select id="wkSw"><option value="-1">of last week</option><option value="0">of this week</option></select>
+    <b>To</b><select id="wkEd"></select><select id="wkEw"><option value="0">of this week</option><option value="1">of next week</option></select>
+  </div>
+  <p id="wkPrev" style="margin:0 0 6px;font-size:14px"></p><p class="err" id="wkErr" style="margin:0 0 10px"></p>
+  <div class="row"><button class="btn" id="wkReset" style="margin-right:auto">Default (Wed – Fri)</button><button class="btn" id="wkCancel">Cancel</button><button class="btn primary" id="wkOk">Save</button></div>
+</div></div>
 <div class="dialog" id="expDlg"><div class="box">
   <h3 style="margin:0 0 12px;font-size:16px">Export slides</h3>
   <div class="f" style="margin-bottom:12px"><label for="expWeek">Week label</label><input id="expWeek" style="border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card)"></div>
@@ -558,7 +568,7 @@ let jumpClosed=false, projF="";   // projF: project picked on the dashboard ("(N
 let view=ls("vqaView","board"), groupBy="none", custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
 const collapsed=new Set();
 const withClosed=()=>!!showClosed||kpiFilter==="closed";
-const closedWkOnly=i=>showClosed==="week"&&kpiFilter!=="closed"&&!isOpen(i)&&!(i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=thisFriISO());   // "Closed this week" chip hides older closed cases
+const closedWkOnly=i=>showClosed==="week"&&kpiFilter!=="closed"&&!isOpen(i)&&!(i.closedDate&&i.closedDate>=wkStartISO()&&i.closedDate<=wkEndISO());   // "Closed this week" chip hides older closed cases
 const p2=n=>String(n).padStart(2,"0");
 function lastUpdate(i){
   const m=lastLine(i).match(/^(\d{1,2})\/(\d{1,2})(?:\s*[–\-~]\s*(\d{1,2})\/(\d{1,2}))?/);
@@ -569,11 +579,14 @@ function daysSince(i){const lu=lastUpdate(i);return lu?dayDiff(lu,todayISO()):nu
 function stale(i){const d=daysSince(i);return isOpen(i)&&d!=null&&d>=STALE_DAYS}
 function mondayISO(){const d=new Date();const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`}
 // report week runs from last Wednesday (the Wednesday before today) up to today
-// report week: Wednesday of last week -> Friday of this week (weeks start Monday; Sat/Sun keep this week's window)
+// "This week" range, set in the Week setting: start day of last/this week -> end day of this/next week (weeks start Monday). Default: Wed of last week -> Fri of this week.
+const WK_DAYS=["Monday","Tuesday","Wednesday","Thursday","Friday","Saturday","Sunday"];
+function wkCfg(){try{const c=JSON.parse(localStorage.getItem("vqaWeekRange")||"null");if(c&&[c.sd,c.sw,c.ed,c.ew].every(Number.isInteger))return c}catch(e){}return {sd:3,sw:-1,ed:5,ew:0}}
 function wkMonday(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
 const isoOf=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
-function lastWedISO(){const d=wkMonday();d.setDate(d.getDate()-5);return isoOf(d)}
-function thisFriISO(){const d=wkMonday();d.setDate(d.getDate()+4);return isoOf(d)}
+function wkStartISO(){const c=wkCfg(),d=wkMonday();d.setDate(d.getDate()+c.sw*7+c.sd-1);return isoOf(d)}
+function wkEndISO(){const c=wkCfg(),d=wkMonday();d.setDate(d.getDate()+c.ew*7+c.ed-1);return isoOf(d)}
+const wkShort=iso=>{const d=new Date(iso+"T12:00");return WK_DAYS[(d.getDay()+6)%7].slice(0,3)+" "+(d.getMonth()+1)+"/"+d.getDate()};
 function thisWeek(i){const lu=lastUpdate(i);return !!lu&&lu>=mondayISO()&&lu<=todayISO()}
 const custOf=i=>i.customer||NOCUST;
 
@@ -674,7 +687,7 @@ function renderTable(list){
   el.querySelectorAll("tbody tr").forEach(tr=>tr.onclick=()=>openEditor(issues.find(i=>i.id===tr.dataset.id)));
 }
 // Dashboard counts: all open issues + only the cases closed this week (since last Wednesday)
-const closedThisWeek=i=>!isOpen(i)&&!!i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=thisFriISO();
+const closedThisWeek=i=>!isOpen(i)&&!!i.closedDate&&i.closedDate>=wkStartISO()&&i.closedDate<=wkEndISO();
 const dashIssues=()=>issues.filter(i=>isOpen(i)||closedThisWeek(i));
 function renderProjects(){
   const m=new Map();dashIssues().forEach(i=>{const k=(i.project||"").trim()||"(No project)";if(!m.has(k))m.set(k,{t:0,o:0});const g=m.get(k);g.t++;if(isOpen(i))g.o++});
@@ -695,11 +708,21 @@ function renderDash(){
   bars($("chSupplier"),count("supplier",true),k=>{$("q").value=k==="(blank)"?"":k;view="board";render()});
   bars($("chDefect"),count("defectType",true),k=>{$("q").value=k==="(blank)"?"":k;view="board";render()});
 }
+function openWeekDlg(){const c=wkCfg(),opt=WK_DAYS.map((d,i)=>`<option value="${i+1}">${d}</option>`).join("");
+  $("wkSd").innerHTML=opt;$("wkEd").innerHTML=opt;$("wkSd").value=c.sd;$("wkSw").value=c.sw;$("wkEd").value=c.ed;$("wkEw").value=c.ew;
+  const read=()=>({sd:+$("wkSd").value,sw:+$("wkSw").value,ed:+$("wkEd").value,ew:+$("wkEw").value});
+  const show=()=>{const n=read(),m=wkMonday(),a=new Date(m),b=new Date(m);a.setDate(a.getDate()+n.sw*7+n.sd-1);b.setDate(b.getDate()+n.ew*7+n.ed-1);
+    const bad=b<a;$("wkPrev").innerHTML=bad?"":`This week it covers <b>${wkShort(isoOf(a))} – ${wkShort(isoOf(b))}</b> (${Math.round((b-a)/864e5)+1} days)`;$("wkErr").textContent=bad?"The end day must be after the start day.":"";$("wkOk").disabled=bad;return n};
+  ["wkSd","wkSw","wkEd","wkEw"].forEach(id=>$(id).onchange=show);show();
+  $("wkReset").onclick=()=>{$("wkSd").value=3;$("wkSw").value=-1;$("wkEd").value=5;$("wkEw").value=0;show()};
+  $("wkCancel").onclick=()=>$("wkDlg").classList.remove("open");
+  $("wkOk").onclick=()=>{lsSet("vqaWeekRange",JSON.stringify(show()));$("wkDlg").classList.remove("open");render()};
+  $("wkDlg").classList.add("open")}
 function render(){
   issues.forEach(i=>{if(STATUS_MERGE[i.status])i.status=STATUS_MERGE[i.status]});
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
-  const wk0=lastWedISO(),wk1=thisFriISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
+  const wk0=wkStartISO(),wk1=wkEndISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
   const A=[["open","Open issues",open.length,"#1f4e78","",!sevF.size&&!kpiFilter],
            ["Critical","Critical",sevN("Critical"),"#b42318","CR",sevF.has("Critical")],
            ["Major","Major",sevN("Major"),"#b26a00","MA",sevF.has("Major")],
@@ -720,12 +743,14 @@ function render(){
     `<span class="cl" style="margin-left:0">Customer</span><button class="chip${!custF?" on":""}" data-c="">All</button>${custs.map(c=>`<button class="chip${custF===c?" on":""}" data-c="${esc(c)}">${esc(c)} <i>${cn(c)}</i></button>`).join("")}`+
     (view==="board"?`<span class="cl">Group rows</span><button class="chip${groupBy==="customer"?" on":""}" data-gb="customer">By customer</button><button class="chip${groupBy!=="customer"?" on":""}" data-gb="none">None</button>`:"")+
     (view!=="dash"?`<button class="chip${showClosed===true&&kpiFilter!=="closed"?" on":""}" id="closedT">${showClosed===true&&kpiFilter!=="closed"?"✓ Open + closed":"Show closed too"}</button><button class="chip${showClosed==="week"&&kpiFilter!=="closed"?" on":""}" id="closedW">${showClosed==="week"&&kpiFilter!=="closed"?"✓ ":""}Closed this week</button>`:"")+
+    `<button class="chip" id="wkSet" title="Change which days count as this week">This week: ${wkShort(wkStartISO())} – ${wkShort(wkEndISO())} ⚙</button>`+
     (projF?`<button class="chip on" id="projX" title="Show all projects">Project: ${esc(projF)} ✕</button>`:"")+
     (anyF?`<button class="chipclear" id="clearF">Clear filters</button>`:"");
   $("chips").querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>{custF=b.dataset.c;render()});
   $("chips").querySelectorAll("[data-gb]").forEach(b=>b.onclick=()=>{groupBy=b.dataset.gb;render()});
   if($("closedT"))$("closedT").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed=true}else showClosed=showClosed===true?false:true;jumpClosed=!!showClosed;render()};
   if($("closedW"))$("closedW").onclick=()=>{if(kpiFilter==="closed"){kpiFilter="";showClosed="week"}else showClosed=showClosed==="week"?false:"week";jumpClosed=!!showClosed;render()};   // open + closed since last Wednesday   // open + closed together
+  $("wkSet").onclick=openWeekDlg;
   if($("projX"))$("projX").onclick=()=>{projF="";render()};
   if($("clearF"))$("clearF").onclick=()=>{custF="";sevF.clear();kpiFilter="";projF="";$("q").value="";render()};
   ["vBoard","vTable","vDash"].forEach(id=>$(id).classList.add("hidden"));
