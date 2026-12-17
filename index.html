@@ -1799,10 +1799,10 @@ function wrBuild(inp){
       results.push([p.name,res])}
     const have=[];results.forEach(([,r])=>weeks.forEach(w=>{if(r.in_lots[w]!==null)have.push(w)}));
     const show=IQ.showWeek||inp.showWeek||(have.length?Math.max(...have):null);
-    // MIL = reject lots of the REPORT week, all IQC projects added (read before later weeks are cut from the charts)
-    const rw=parseInt(String(week).replace(/\D/g,""),10);let mil=null;const rejRw={};
+    // MIL = reject lots of the IQC chart week (the week shown on the IQC slide), all IQC projects added
+    const rw=show!==null?show:parseInt(String(week).replace(/\D/g,""),10);let mil=null;const rejRw={};
     if(Number.isFinite(rw)){const got=results.filter(([,r])=>r.in_lots[rw]!=null);if(got.length)mil=results.reduce((a,[,r])=>a+(r.rej_lot[rw]||0),0);got.forEach(([nm,r])=>rejRw[nm]=r.rej_lot[rw]||0);
-      if(mil===null)check(false,`MIL: no IQC data for report week WK${rw} - MIL left blank`);else{lsSet("vqaMil",JSON.stringify({week:rw,mil}));check(true,`MIL (IQC reject lots WK${rw}, ${got.length} project${got.length!==1?"s":""}): ${mil}`)}}
+      if(mil===null)check(false,`MIL: no IQC data for WK${rw} - MIL left blank`);else{lsSet("vqaMil",JSON.stringify({week:rw,mil}));check(true,`MIL (IQC reject lots WK${rw}, ${got.length} project${got.length!==1?"s":""}): ${mil}`)}}
     results.forEach(([,res])=>weeks.forEach(w=>{if(show!==null&&w>show)for(const k in res)res[k][w]=null;
       if(IQ.commonTarget!==null&&IQ.commonTarget!==undefined)res.target[w]=res.in_lots[w]!==null?IQ.commonTarget:null}));
     let ti=0,tr=0;const lines=[],per={};
