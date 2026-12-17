@@ -558,7 +558,7 @@ let jumpClosed=false, projF="";   // projF: project picked on the dashboard ("(N
 let view=ls("vqaView","board"), groupBy="none", custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
 const collapsed=new Set();
 const withClosed=()=>!!showClosed||kpiFilter==="closed";
-const closedWkOnly=i=>showClosed==="week"&&kpiFilter!=="closed"&&!isOpen(i)&&!(i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=todayISO());   // "Closed this week" chip hides older closed cases
+const closedWkOnly=i=>showClosed==="week"&&kpiFilter!=="closed"&&!isOpen(i)&&!(i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=thisFriISO());   // "Closed this week" chip hides older closed cases
 const p2=n=>String(n).padStart(2,"0");
 function lastUpdate(i){
   const m=lastLine(i).match(/^(\d{1,2})\/(\d{1,2})(?:\s*[–\-~]\s*(\d{1,2})\/(\d{1,2}))?/);
@@ -569,7 +569,11 @@ function daysSince(i){const lu=lastUpdate(i);return lu?dayDiff(lu,todayISO()):nu
 function stale(i){const d=daysSince(i);return isOpen(i)&&d!=null&&d>=STALE_DAYS}
 function mondayISO(){const d=new Date();const k=(d.getDay()+6)%7;d.setDate(d.getDate()-k);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`}
 // report week runs from last Wednesday (the Wednesday before today) up to today
-function lastWedISO(){const d=new Date();const k=((d.getDay()+4)%7)||7;d.setDate(d.getDate()-k);return `${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`}
+// report week: Wednesday of last week -> Friday of this week (weeks start Monday; Sat/Sun keep this week's window)
+function wkMonday(){const d=new Date();d.setHours(12,0,0,0);d.setDate(d.getDate()-((d.getDay()+6)%7));return d}
+const isoOf=d=>`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`;
+function lastWedISO(){const d=wkMonday();d.setDate(d.getDate()-5);return isoOf(d)}
+function thisFriISO(){const d=wkMonday();d.setDate(d.getDate()+4);return isoOf(d)}
 function thisWeek(i){const lu=lastUpdate(i);return !!lu&&lu>=mondayISO()&&lu<=todayISO()}
 const custOf=i=>i.customer||NOCUST;
 
@@ -670,7 +674,7 @@ function renderTable(list){
   el.querySelectorAll("tbody tr").forEach(tr=>tr.onclick=()=>openEditor(issues.find(i=>i.id===tr.dataset.id)));
 }
 // Dashboard counts: all open issues + only the cases closed this week (since last Wednesday)
-const closedThisWeek=i=>!isOpen(i)&&!!i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=todayISO();
+const closedThisWeek=i=>!isOpen(i)&&!!i.closedDate&&i.closedDate>=lastWedISO()&&i.closedDate<=thisFriISO();
 const dashIssues=()=>issues.filter(i=>isOpen(i)||closedThisWeek(i));
 function renderProjects(){
   const m=new Map();dashIssues().forEach(i=>{const k=(i.project||"").trim()||"(No project)";if(!m.has(k))m.set(k,{t:0,o:0});const g=m.get(k);g.t++;if(isOpen(i))g.o++});
@@ -695,7 +699,7 @@ function render(){
   issues.forEach(i=>{if(STATUS_MERGE[i.status])i.status=STATUS_MERGE[i.status]});
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
-  const wk0=lastWedISO(),wk1=todayISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
+  const wk0=lastWedISO(),wk1=thisFriISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
   const A=[["open","Open issues",open.length,"#1f4e78","",!sevF.size&&!kpiFilter],
            ["Critical","Critical",sevN("Critical"),"#b42318","CR",sevF.has("Critical")],
            ["Major","Major",sevN("Major"),"#b26a00","MA",sevF.has("Major")],
