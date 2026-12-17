@@ -1858,7 +1858,7 @@ function wrBuild(inp){
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
-  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,per:iq?iq.per:null,mil:iq?iq.rej:null,rejBy:iq?iq.rejRw:null,ngReason:inp.ngReason??"cosmetic",vlrr:vl,
+  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,allIssues:issues,per:iq?iq.per:null,mil:iq?iq.rej:null,rejBy:iq?iq.rejRw:null,ngReason:inp.ngReason??"cosmetic",vlrr:vl,
     overdue:issues.filter(overdue).length,overdueIds:issues.filter(overdue).map(i=>String(i.id).replace(/^VQA-\d{4}-/,"")+" "+trunc(i.partDesc||"",30)).join(", "),
     newMajor:issues.filter(i=>(i.severity==="Critical"||i.severity==="Major")&&i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).map(i=>`${trunc(i.partDesc||i.partNo||i.id,30)} (${i.severity})`),jsParas:jsr?bus(S.js).map(b=>String(jsr.paragraphs[b]||"").replace(/^Based on the review of\s+/i,"")).filter(Boolean).join(" "):""};
   return {pres,summary,checks,overall:s1.overall,iq,jsr,gvqa};
@@ -1997,6 +1997,27 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   const res=G.find(sh,(t,rf)=>/^Grade$/i.test(t))[0];if(res){const gr=refSplit(res)[1],gc=colLet(SC-2);const g=tot>=90?"A":tot>=80?"B":tot>=70?"C":"D";G.str(sh,gc+gr,g);done.push(`${site} sheet – total score ${tot}, grade ${g}`)}
   return {done,miss};
 }
+// NPI readiness sheet: per model, material issues Total / Done (closed) from the tracker.
+// An issue goes to the row whose Model matches its Project / Model; if none, to the first model row of its customer's account (e.g. ChargePoint -> MilkyWay, Omnion -> its one model).
+async function gvqaNpiReadiness(G,D,site,done,miss){
+  const sh=await G.sheet("NPI readi.");if(!sh){miss.push('No "NPI readi." sheet');return}
+  const hdr=c=>G.find(sh,(t,r)=>new RegExp(c,"i").test(t)&&refSplit(r)[1]<=5)[0];
+  const hM=hdr("^Model$"),hA=hdr("^Account$"),hI=hdr("Issues Closed|^Material issues$");
+  if(!hM||!hI){miss.push("NPI readi.: Model or Material issues column not found");return}
+  const cM=refSplit(hM)[0],cA=hA?refSplit(hA)[0]:cM-1,cP=refSplit(G.find(sh,(t,r)=>/Issues Closed/i.test(t))[0]||hI)[0];
+  const P=colLet(cP),Q=colLet(cP+1),R=colLet(cP+2);
+  const norm=t=>String(t||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+  const rows=[];let acct="";
+  for(const ref of G.find(sh,(t,r)=>/^B\d+$/.test(r)&&t===site)){const n=refSplit(ref)[1];const a=G.text(sh,colLet(cA)+n).trim();if(a)acct=a;rows.push({n,model:G.text(sh,colLet(cM)+n).trim(),acct,t:0,d:0})}
+  if(!rows.length){miss.push(`NPI readi.: no ${site} rows`);return}
+  const modelHit=p=>{const k=norm(p);if(!k)return null;return rows.find(r=>norm(r.model)===k)||rows.find(r=>{const m=norm(r.model);return k.length>=3&&m.length>=3&&(m.includes(k)||k.includes(m))})||null};
+  const acctHit=c=>{const k=norm(c);if(!k)return null;return rows.find(r=>{const a=norm(r.acct);return a.length>=3&&(k.includes(a)||a.includes(k)||(a==="chargepoint"&&/chp/.test(k)))})||null};
+  const lost=[];
+  for(const i of (D.allIssues||[])){const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^VQA-\d{4}-/,""));continue}r.t++;if(!isOpen(i))r.d++}
+  for(const r of rows){G.num(sh,P+r.n,r.t);G.num(sh,Q+r.n,r.d);G.num(sh,R+r.n,r.t?pyRound(r.d/r.t,4):0)}
+  done.push("NPI readi.: material issues "+rows.filter(r=>r.t).map(r=>`${r.model||r.acct} ${r.d}/${r.t}`).join(", "));
+  if(lost.length)miss.push(`NPI readi.: no model row for issue ${lost.join(", ")} (set its Project / Model or Customer)`)
+}
 async function gvqaFill(buf,D){
   const G=await gvqaOpen(buf),done=[],miss=[],wk=`WK${String(D.week).padStart(2,"0")}`,site=D.site;
   const retitle=(doc,ref)=>{const t=G.text(doc,ref);if(/WK\s*\d+/i.test(t))G.str(doc,ref,t.replace(/WK\s*\d+/i,wk))};
@@ -2037,6 +2058,7 @@ async function gvqaFill(buf,D){
     const sm=G.find(sh,t=>new RegExp("^"+site+"\\s*\\(Wkly\\)\\s*Summary","i").test(t))[0];
     if(sm&&D.jsParas){const first=G.text(sh,sm).split("\n")[0];G.str(sh,sm,`${first}\n${D.jsParas}`);done.push(`JS stock summary text (${sm}) updated`)}}
   else if(!sh)miss.push('No "JS stock" sheet');else miss.push("JS stock: no JS data this week");
+  await gvqaNpiReadiness(G,D,site,done,miss);
   /* CA score sheet: week, month, LRR value / score / sentence */
   sh=await G.sheet(site);
   if(sh){retitle(sh,"B1");const sc=G.find(sh,(t,r)=>/^Score/i.test(t))[0];
