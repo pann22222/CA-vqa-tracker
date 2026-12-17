@@ -331,7 +331,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     </div></details>
   <div class="wrfold"><span>IQC reports folder</span><span id="wrDir_iqc"></span><button class="btn small" data-pick="iqc">Choose…</button></div>
   <div class="wrfold"><span>JS stock folder</span><span id="wrDir_js"></span><button class="btn small" data-pick="js">Choose…</button></div>
-  <p class="days" style="margin:2px 0 12px">IQC: pick the folder that holds the weekly folders (for example "WK 47"), or the week folder itself. JS: pick the folder with the JS_Week files. Both are remembered.</p>
+  <div class="wrfold"><span>GVQA Excel folder <span class="days">(optional)</span></span><span id="wrDir_gvqa"></span><button class="btn small" data-pick="gvqa">Choose…</button></div>
+  <p class="days" style="margin:2px 0 12px">IQC: pick the folder that holds the weekly folders (for example "WK 47"), or the week folder itself. JS: pick the folder with the JS_Week files. GVQA: the folder with the weekly GVQA Excel files (name with "GVQA" and "WKxx") – last week's file is copied to this week and the CA parts are filled. All are remembered.</p>
   <div class="wrgrid">
     <label><span id="wrNpi2Lbl">NPI 2 reject lots this week</span><input id="wrNpi2" type="number" min="0" placeholder="auto: from the IQC file"></label>
     <label>Line VLRR (%)<input id="wrVlrr" type="number" min="0" step="any" value="0"></label>
@@ -1820,7 +1821,8 @@ function wrBuild(inp){
       else{const tf=newest(byWeek[inp.jsWeek]),lf=newest(byWeek[prev]);
         try{const rd=f=>wrRecords(wrSheet(wrReadBook(f.buf,f.name),/\.csv$/i.test(f.name)?0:J.sheet));
           const r=jsRun(rd(tf),rd(lf),J,`WK${inp.jsWeek}`,inp.today);const pics=jsPictures(r.t1,r.cur,r.drv,J);
-          jsr={week:inp.jsWeek,sentence:r.sentence,paragraphs:r.paragraphs,pictures:pics,files:[tf.name,lf.name]};check(true,`JS: ${tf.name} vs ${lf.name}`)}
+          const gv={};bus(J).forEach(bu=>{const d=r.drv.filter(x=>x.BU===bu);gv[bu]={items:r.t1[bu].ITEM_COUNT,removed:d.filter(x=>x.STATUS==="Removed").length,qty:sum(d,x=>x.QTY),amount:r.t1[bu].AMOUNT,change:r.t1[bu].INVENTORY_CHANGE}});
+          jsr={week:inp.jsWeek,sentence:r.sentence,paragraphs:r.paragraphs,pictures:pics,files:[tf.name,lf.name],gv};check(true,`JS: ${tf.name} vs ${lf.name}`)}
         catch(e){console.error(e);check(false,`JS: error while making the JS report (${e.message})`)}}}}
   /* ---- NPI & MP sentences ---- */
   const npiLabel=S.npi1.label||S.npi1.project;let cp=inp.cpOverride!==null&&inp.cpOverride!==undefined&&inp.cpOverride!==""?+inp.cpOverride:null;
@@ -1854,13 +1856,15 @@ function wrBuild(inp){
   if(inp.issueList&&inp.issueList.length){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,summary:true,detail:true,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
-  return {pres,summary,checks,overall:s1.overall,iq,jsr};
+  const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
+  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null};
+  return {pres,summary,checks,overall:s1.overall,iq,jsr,gvqa};
 }
 
 /* ================= Weekly report window ================= */
 async function wrIdbPut(k,v){try{const d=await idb();d.transaction("h","readwrite").objectStore("h").put(v,k)}catch(e){}}
 async function wrIdbGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction("h").objectStore("h").get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
-let wrS=null;const wrDir={iqc:null,js:null};
+let wrS=null;const wrDir={iqc:null,js:null,gvqa:null};
 async function wrLoadSettings(){
   if(!dirH)return null;
   try{const h=await dirH.getFileHandle("weekly_settings.json");return wrMerge(WR_DEFAULTS,JSON.parse(await (await h.getFile()).text()))}
@@ -1868,8 +1872,8 @@ async function wrLoadSettings(){
 }
 async function wrPerm(h){if(!h)return "none";try{return await h.queryPermission({mode:"read"})}catch(e){return "none"}}
 async function wrRenderFolders(){
-  for(const k of ["iqc","js"]){const h=wrDir[k],p=await wrPerm(h);const el=$("wrDir_"+k);
-    el.innerHTML=h?`<b>${esc(h.name)}</b> ${p==="granted"?'<span class="agok">· ready</span>':'<button class="btn small" data-allow="'+k+'">Allow access</button>'}`:'<span class="err">Not chosen yet</span>';
+  for(const k of ["iqc","js","gvqa"]){const h=wrDir[k],p=await wrPerm(h);const el=$("wrDir_"+k);
+    el.innerHTML=h?`<b>${esc(h.name)}</b> ${p==="granted"?'<span class="agok">· ready</span>':'<button class="btn small" data-allow="'+k+'">Allow access</button>'}`:(k==="gvqa"?'<span class="days">Not chosen (GVQA Excel not filled)</span>':'<span class="err">Not chosen yet</span>');
     const b=el.querySelector("[data-allow]");if(b)b.onclick=async()=>{try{await h.requestPermission({mode:"read"})}catch(e){}wrRenderFolders()}}
 }
 async function wrOpen(){
@@ -1879,14 +1883,14 @@ async function wrOpen(){
   $("wrSetMsg").innerHTML=(wrS?`Settings loaded from <b>weekly_settings.json</b> (${wrS.iqc.projects.length} IQC projects, ${bus(wrS.js).join(" / ")||"no BU"}).`
     :'<span class="err">No weekly_settings.json in your tracker folder yet.</span>')+' <label class="btn small" for="wrSetIn" style="margin-left:6px">Load settings file…</label>';
   $("wrNpi2Lbl").textContent=wrS?(wrS.npi2.inputLabel||`${wrS.npi2.label} reject lots this week`):"NPI 2 reject lots this week";
-  for(const k of ["iqc","js"])if(!wrDir[k])wrDir[k]=await wrIdbGet("wr_"+k);
+  for(const k of ["iqc","js","gvqa"])if(!wrDir[k])wrDir[k]=await wrIdbGet("wr_"+k);
   wrRenderFolders();
 }
 $("wrSetIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const txt=await f.text();JSON.parse(txt);if(dirH){const h=await dirH.getFileHandle("weekly_settings.json",{create:true});const w=await h.createWritable();await w.write(txt);await w.close()}
     wrS=wrMerge(WR_DEFAULTS,JSON.parse(txt));await wrOpen();toast(`Settings replaced with ${f.name}`)}catch(err){$("wrErr").textContent="Couldn't use that file: "+err.message}};
 document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const k=b.dataset.pick;
-  try{const h=await window.showDirectoryPicker({mode:"read",id:"wr_"+k});wrDir[k]=h;await wrIdbPut("wr_"+k,h);wrRenderFolders()}catch(e){if(e.name!=="AbortError")$("wrErr").textContent="Couldn't open that folder."}});
+  try{const h=await window.showDirectoryPicker({mode:k==="gvqa"?"readwrite":"read",id:"wr_"+k});wrDir[k]=h;await wrIdbPut("wr_"+k,h);wrRenderFolders()}catch(e){if(e.name!=="AbortError")$("wrErr").textContent="Couldn't open that folder."}});
 $("wrClose").onclick=()=>$("wrDlg").classList.remove("open");
 $("wrBtn").onclick=wrOpen;
 async function wrList(dir){const out=[];for await(const [name,h] of dir.entries()){if(h.kind==="file"&&wrIsData(name)){const f=await h.getFile();out.push({name,lastModified:f.lastModified,file:f})}}return out}
@@ -1909,9 +1913,98 @@ async function wrIqcFolder(root,week,S,reportWeek){
   const upTo=subs.filter(x=>x[0]<=reportWeek);const pick=(upTo.length?upTo:subs).reduce((a,b)=>b[0]>a[0]?b:a);   // newest week folder up to the report week
   return pick[2];
 }
+/* ---------- GVQA weekly Excel: fill the CA parts by editing the sheet XML (keeps all formatting, pictures and other BUs' parts) ---------- */
+const XNS="http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+const colNum=c=>c.split("").reduce((a,ch)=>a*26+ch.charCodeAt(0)-64,0);
+const colLet=n=>{let s="";while(n>0){const m=(n-1)%26;s=String.fromCharCode(65+m)+s;n=Math.floor((n-1)/26)}return s};
+const refSplit=r=>{const m=/^([A-Z]+)(\d+)$/.exec(r);return [colNum(m[1]),+m[2]]};
+async function gvqaOpen(buf){
+  const z=await JSZip.loadAsync(buf),P=new DOMParser();const xml=async n=>P.parseFromString(await z.file(n).async("string"),"application/xml");
+  const wb=await xml("xl/workbook.xml"),rels=await xml("xl/_rels/workbook.xml.rels");
+  const sst=[];if(z.file("xl/sharedStrings.xml")){const d=await xml("xl/sharedStrings.xml");[...d.getElementsByTagNameNS(XNS,"si")].forEach(si=>sst.push([...si.getElementsByTagNameNS(XNS,"t")].map(t=>t.textContent).join("")))}
+  const rid={};[...rels.getElementsByTagName("Relationship")].forEach(r=>rid[r.getAttribute("Id")]=r.getAttribute("Target"));
+  const sheets={};[...wb.getElementsByTagNameNS(XNS,"sheet")].forEach(s=>{const id=s.getAttribute("r:id")||s.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships","id");let t=rid[id]||"";t=t.replace(/^\//,"");if(!t.startsWith("xl/"))t="xl/"+t;sheets[s.getAttribute("name").trim()]=t});
+  const docs={};
+  const G={z,wb,sst,sheets,
+    async sheet(name){const key=Object.keys(sheets).find(k=>k.toLowerCase()===name.toLowerCase());if(!key)return null;if(!docs[key])docs[key]=await xml(sheets[key]);return docs[key]},
+    text(doc,ref){const c=G.cell(doc,ref,false);if(!c)return "";const t=c.getAttribute("t"),v=c.getElementsByTagNameNS(XNS,"v")[0];
+      if(t==="s")return v?sst[+v.textContent]||"":"";if(t==="inlineStr")return [...c.getElementsByTagNameNS(XNS,"t")].map(x=>x.textContent).join("");return v?v.textContent:""},
+    row(doc,n,make){const sd=doc.getElementsByTagNameNS(XNS,"sheetData")[0];let after=null;
+      for(const r of sd.getElementsByTagNameNS(XNS,"row")){const rn=+r.getAttribute("r");if(rn===n)return r;if(rn>n){after=r;break}}
+      if(!make)return null;const r=doc.createElementNS(XNS,"row");r.setAttribute("r",n);sd.insertBefore(r,after);return r},
+    cell(doc,ref,make=true){const [c,n]=refSplit(ref);const row=G.row(doc,n,make);if(!row)return null;let after=null;
+      for(const x of row.getElementsByTagNameNS(XNS,"c")){const xc=refSplit(x.getAttribute("r"))[0];if(xc===c)return x;if(xc>c){after=x;break}}
+      if(!make)return null;const x=doc.createElementNS(XNS,"c");x.setAttribute("r",ref);row.insertBefore(x,after);return x},
+    clear(x){[...x.childNodes].forEach(ch=>{if(ch.localName==="f"||ch.localName==="v"||ch.localName==="is")x.removeChild(ch)})},
+    str(doc,ref,s){const x=G.cell(doc,ref);G.clear(x);x.setAttribute("t","inlineStr");const is=doc.createElementNS(XNS,"is"),t=doc.createElementNS(XNS,"t");
+      t.setAttributeNS("http://www.w3.org/XML/1998/namespace","xml:space","preserve");t.textContent=String(s);is.appendChild(t);x.appendChild(is)},
+    num(doc,ref,n){if(n===null||n===undefined||n===""||!Number.isFinite(+n))return G.str(doc,ref,n==null?"":String(n));const x=G.cell(doc,ref);G.clear(x);x.removeAttribute("t");const v=doc.createElementNS(XNS,"v");v.textContent=String(+n);x.appendChild(v)},
+    find(doc,test){const out=[];for(const c of doc.getElementsByTagNameNS(XNS,"c")){const r=c.getAttribute("r");if(test(G.text(doc,r).trim(),r))out.push(r)}return out},
+    async save(){const S=new XMLSerializer(),head='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
+      for(const k in docs)z.file(sheets[k],head+S.serializeToString(docs[k]).replace(/^<\?xml[^>]*\?>\s*/,""));
+      let cp=wb.getElementsByTagNameNS(XNS,"calcPr")[0];if(!cp){cp=wb.createElementNS(XNS,"calcPr");wb.documentElement.appendChild(cp)}cp.setAttribute("fullCalcOnLoad","1");   // Excel recalculates the totals on open
+      z.file("xl/workbook.xml",head+S.serializeToString(wb).replace(/^<\?xml[^>]*\?>\s*/,""));
+      return z.generateAsync({type:"arraybuffer",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}};
+  return G;
+}
+// one line per open Critical / Major issue, like "• 003 Display door (AP1MW121677 · DSBJ · Major) – Surface coating damage…; Waiting for rework"
+function gvqaIssueLines(list){
+  return list.filter(i=>isOpen(i)&&(i.severity==="Critical"||i.severity==="Major")).sort((a,b)=>String(a.id).localeCompare(String(b.id))).map(i=>{
+    const d=String(i.description||"").replace(/\s+/g," ").trim();const first=(d.match(/^.*?[.;](?=\s|$)/)||[d])[0].replace(/[.;]$/,"");
+    const meta=[i.partNo,i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.severity].filter(Boolean).join(" · ");
+    return `• ${String(i.id).replace(/^VQA-\d{4}-/,"")} ${trunc(i.partDesc||"",40)}${meta?` (${meta})`:""} – ${trunc(first,120)}; ${i.status||""}`})}
+async function gvqaFill(buf,D){
+  const G=await gvqaOpen(buf),done=[],miss=[],wk=`WK${String(D.week).padStart(2,"0")}`,site=D.site;
+  const retitle=(doc,ref)=>{const t=G.text(doc,ref);if(/WK\s*\d+/i.test(t))G.str(doc,ref,t.replace(/WK\s*\d+/i,wk))};
+  /* NPI+MP: the row whose BG/BU cell is the site */
+  let sh=await G.sheet("NPI+MP");
+  if(sh){const hit=G.find(sh,(t,r)=>t===site&&r.startsWith("D"))[0];retitle(sh,"C1");
+    if(hit){const n=refSplit(hit)[1];G.str(sh,"C"+n,wk);G.str(sh,"E"+n,D.npiStatus);G.str(sh,"F"+n,D.mpStatus);G.str(sh,"G"+n,D.summary);done.push(`NPI+MP (${site} row): ${D.npiStatus} / ${D.mpStatus} + summary`)}else miss.push(`NPI+MP: no "${site}" row in column D`)}else miss.push('No "NPI+MP" sheet');
+  /* MIL Sum.: VLRR, MIL, (Total = formula), Closed, On going, issue list */
+  sh=await G.sheet("MIL Sum.");
+  if(sh){const hit=G.find(sh,(t,r)=>t===site&&r.startsWith("B"))[0];retitle(sh,"C1");
+    if(hit){const n=refSplit(hit)[1],k=D.kpi;G.num(sh,"C"+n,k.VLRR);G.num(sh,"D"+n,k.MIL);if(!G.text(sh,"E"+n)&&!G.cell(sh,"E"+n).getElementsByTagNameNS(XNS,"f")[0])G.num(sh,"E"+n,k["Total issues"]);
+      G.num(sh,"F"+n,k.Closed);G.num(sh,"G"+n,k.Open);G.str(sh,"I"+n,`NPI issues:\n${D.issueLines.length?D.issueLines.join("\n"):"NA"}\nMP issues: NA`);
+      done.push(`MIL Sum. (${site} row): VLRR ${k.VLRR}, MIL ${k.MIL===""?"blank":k.MIL}, Closed ${k.Closed===""?"blank":k.Closed}, On going ${k.Open}, ${D.issueLines.length} issues listed`)}else miss.push(`MIL Sum.: no "${site}" row in column B`)}else miss.push('No "MIL Sum." sheet');
+  /* JS stock: one week row; 6 columns per BU starting at the BU's header */
+  sh=await G.sheet("JS stock");
+  if(sh&&D.js){const t=G.text(sh,"B2");if(/Q\s*\d+|WK\s*\d+/i.test(t))G.str(sh,"B2",t.replace(/Q\s*\d+|WK\s*\d+/i,m=>/^Q/i.test(m)?"Q"+D.week:wk));
+    const bRows=G.find(sh,(t,r)=>/^B\d+$/.test(r)&&refSplit(r)[1]>=5);let row=bRows.find(r=>G.text(sh,r).replace(/\s/g,"").toUpperCase()===wk.toUpperCase()||G.text(sh,r).replace(/\s/g,"").toUpperCase()==="WK"+D.week);
+    if(!row)row=bRows.find(r=>/^WK$/i.test(G.text(sh,r).trim()));
+    if(!row){const last=Math.max(4,...bRows.map(r=>refSplit(r)[1]));row="B"+(last+1)}
+    const n=refSplit(row)[1];G.str(sh,"B"+n,wk);
+    for(const bu of Object.keys(D.js)){const h=G.find(sh,(t,r)=>t.toUpperCase()===bu.toUpperCase()&&refSplit(r)[1]===3)[0];if(!h){miss.push(`JS stock: no "${bu}" column`);continue}
+      const c0=refSplit(h)[0],v=D.js[bu],L=k=>colLet(c0+k)+n;
+      G.num(sh,L(0),v.items);G.num(sh,L(1),v.removed);G.num(sh,L(2),v.qty);
+      if(v.change<0){G.num(sh,L(3),-v.change);G.str(sh,L(4),"NA")}else if(v.change>0){G.str(sh,L(3),"NA");G.num(sh,L(4),v.change)}else{G.str(sh,L(3),"NA");G.str(sh,L(4),"NA")}
+      G.num(sh,L(5),v.amount);done.push(`JS stock ${wk} ${bu}: ${fmtComma(v.items)} items, ${v.removed} reduced, total $${fmtComma(v.amount)}`)}}
+  else if(!sh)miss.push('No "JS stock" sheet');else miss.push("JS stock: no JS data this week");
+  /* CA score sheet: week, month, LRR value / score / sentence */
+  sh=await G.sheet(site);
+  if(sh){retitle(sh,"B1");const sc=G.find(sh,(t,r)=>/^Score/i.test(t))[0];
+    if(sc){const n=refSplit(sc)[1],c=refSplit(sc)[0];G.str(sh,colLet(c-1)+n,wk);G.str(sh,colLet(c-2)+n,new Date().toLocaleString("en-US",{month:"short"}))}
+    const lr=G.find(sh,t=>/Incoming Reject|\(LRR\)/i.test(t))[0];
+    if(lr&&sc&&D.ca!==null){const n=refSplit(lr)[1],c=refSplit(sc)[0];const exp=+G.text(sh,"E"+n)||0;
+      G.num(sh,colLet(c-1)+n,pyRound(D.ca/100,6));G.num(sh,colLet(c)+n,D.ca<=0.5?exp:0);G.str(sh,colLet(c+1)+n,`The overall LRR for ${site} was ${pyFixed(D.ca,2)}% this week.`);
+      done.push(`${site} sheet: ${wk}, LRR ${pyFixed(D.ca,2)}%, score ${D.ca<=0.5?exp:0}`)}else miss.push(`${site} sheet: LRR row not filled${D.ca===null?" (no IQC LRR)":""}`)}else miss.push(`No "${site}" sheet`);
+  return {buf:await G.save(),done,miss};
+}
+// newest GVQA file up to the report week -> filled copy named for the report week (same folder)
+async function gvqaRun(dir,week,D){
+  const files=[];for await(const [name,h] of dir.entries())if(h.kind==="file"&&/GVQA.*\.xlsx$/i.test(name)&&!name.startsWith("~$")){const m=/WK\s*(\d+)/i.exec(name);if(m)files.push({name,h,w:+m[1]})}
+  const same=files.filter(f=>f.w===week),older=files.filter(f=>f.w<week);
+  const src=same.length?same.sort((a,b)=>b.name.localeCompare(a.name))[0]:older.sort((a,b)=>b.w-a.w||b.name.localeCompare(a.name))[0];
+  if(!src)throw new Error(`no GVQA Excel for WK${week} or earlier in "${dir.name}"`);
+  const out=src.w===week?src.name:src.name.replace(/WK\s*\d+/i,"WK"+String(week).padStart(2,"0")).replace(/_R\d+(?=\.xlsx$)/i,"_R00");
+  const r=await gvqaFill(await (await src.h.getFile()).arrayBuffer(),D);
+  let saved=false;try{if(await dir.requestPermission({mode:"readwrite"})==="granted"){const h=await dir.getFileHandle(out,{create:true});const w=await h.createWritable();await w.write(r.buf);await w.close();saved=true}}catch(e){}
+  if(!saved){const url=URL.createObjectURL(new Blob([r.buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));const a=document.createElement("a");a.href=url;a.download=out;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+  return {...r,src:src.name,out,saved};
+}
 $("wrGo").onclick=async()=>{
   const err=m=>{$("wrErr").textContent=m};err("");
   if(!wrS){err("Load weekly_settings.json first.");return}
+  if(wrDir.gvqa){try{await wrDir.gvqa.requestPermission({mode:"readwrite"})}catch(e){}}   // ask now, while the click still counts
   for(const k of ["iqc","js"])if(!wrDir[k]||await wrPerm(wrDir[k])!=="granted"){err(`Choose the ${k==="iqc"?"IQC reports":"JS stock"} folder and allow access first.`);return}
   const week=+$("wrWeek").value;if(!week){err("Enter the report week.");return}const iqcIn=+$("wrIqcWeek").value||null,jsIn=+$("wrJsWeek").value||null;
   $("wrGo").disabled=true;$("wrGo").textContent="Making the report…";
@@ -1930,6 +2023,9 @@ $("wrGo").onclick=async()=>{
       showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,issueList,issueAssets,today:new Date()});
     const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));const name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
+    if(wrDir.gvqa){try{const g=await gvqaRun(wrDir.gvqa,week,r.gvqa);
+        r.checks.push([true,`GVQA Excel: ${g.src} → ${g.out} ${g.saved?"(saved in "+wrDir.gvqa.name+")":"(downloaded)"}`]);g.done.forEach(m=>r.checks.push([true,"GVQA "+m]));g.miss.forEach(m=>r.checks.push([false,"GVQA "+m]))}
+      catch(e){console.error(e);r.checks.push([false,"GVQA Excel not filled: "+e.message])}}
     $("wrSummary").value=r.summary;
     $("wrChecks").innerHTML=r.checks.map(([ok,m])=>`<li class="${ok?"agok":"ago"}">${ok?"OK":"!!"} ${esc(m)}</li>`).join("")+`<li>Overall status on slide 1: <b>${r.overall.toUpperCase()}</b></li>`;
     $("wrOut").classList.remove("hidden");toast(`Downloaded ${name}`);
