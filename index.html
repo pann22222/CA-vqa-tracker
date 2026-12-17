@@ -333,7 +333,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div class="wrfold"><span>JS stock folder</span><span id="wrDir_js"></span><button class="btn small" data-pick="js">Choose…</button></div>
   <p class="days" style="margin:2px 0 12px">IQC: pick the folder that holds the weekly folders (for example "WK 47"), or the week folder itself. JS: pick the folder with the JS_Week files. Both are remembered.</p>
   <div class="wrgrid">
-    <label><span id="wrNpi2Lbl">NPI 2 reject lots this week</span><input id="wrNpi2" type="number" min="0" value="0"></label>
+    <label><span id="wrNpi2Lbl">NPI 2 reject lots this week</span><input id="wrNpi2" type="number" min="0" placeholder="auto: from the IQC file"></label>
     <label>Line VLRR (%)<input id="wrVlrr" type="number" min="0" step="any" value="0"></label>
     <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
   </div>
@@ -363,6 +363,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <p class="days" style="margin:6px 0 0">Type "summary" = sheet with the ITEMS table. "raw" = list of lots with WK and INSPECTION RESULT columns. Use {year} in the file word to fill in the year.</p></div>
   <div class="wsSec"><h4>NPI</h4><div class="wrgrid">
     <label>NPI 1 project (LRR from IQC)<select id="ws_npi1"></select></label>
+    <label>NPI 2 project (reject lots from IQC)<select id="ws_npi2p"></select></label>
     <label>NPI 1 name in sentence<input id="ws_npi1Label"></label>
     <label>NPI 2 name in sentence<input id="ws_npi2Label"></label>
     <label>NPI 2 card title<input id="ws_npi2Title"></label>
@@ -1781,6 +1782,8 @@ function wrIqcWindow(IQ,reportWeek,iqcWeek,today){
 const wrMatchWord=(p,year)=>String(p.match||p.name).replace(/\{year\}/gi,year).toUpperCase();
 /* inputs: {S, week, iqcWeek, jsWeek, iqcFiles:[{name,lastModified,buf}], iqcFolderName, jsFiles:[...], jsFolderName,
             a19, vlrr, blocker, cpOverride, issueList, issueAssets, today} */
+// NPI 2 reject lots come from this IQC project (setting; else the IQC project whose name is in the NPI 2 name, e.g. A19)
+function npi2Project(S){const names=(S.iqc.projects||[]).map(p=>p.name);if(S.npi2.project&&names.includes(S.npi2.project))return S.npi2.project;const L=String(S.npi2.label||"").toUpperCase();return names.find(n=>n&&L.includes(n.toUpperCase()))||null}
 function wrBuild(inp){
   const S=inp.S,checks=[],check=(ok,msg)=>checks.push([ok,msg]),week=inp.week;
   /* ---- IQC ---- */
@@ -1797,8 +1800,8 @@ function wrBuild(inp){
     const have=[];results.forEach(([,r])=>weeks.forEach(w=>{if(r.in_lots[w]!==null)have.push(w)}));
     const show=IQ.showWeek||inp.showWeek||(have.length?Math.max(...have):null);
     // MIL = reject lots of the REPORT week, all IQC projects added (read before later weeks are cut from the charts)
-    const rw=parseInt(String(week).replace(/\D/g,""),10);let mil=null;
-    if(Number.isFinite(rw)){const got=results.filter(([,r])=>r.in_lots[rw]!=null);if(got.length)mil=results.reduce((a,[,r])=>a+(r.rej_lot[rw]||0),0);
+    const rw=parseInt(String(week).replace(/\D/g,""),10);let mil=null;const rejRw={};
+    if(Number.isFinite(rw)){const got=results.filter(([,r])=>r.in_lots[rw]!=null);if(got.length)mil=results.reduce((a,[,r])=>a+(r.rej_lot[rw]||0),0);got.forEach(([nm,r])=>rejRw[nm]=r.rej_lot[rw]||0);
       if(mil===null)check(false,`MIL: no IQC data for report week WK${rw} - MIL left blank`);else{lsSet("vqaMil",JSON.stringify({week:rw,mil}));check(true,`MIL (IQC reject lots WK${rw}, ${got.length} project${got.length!==1?"s":""}): ${mil}`)}}
     results.forEach(([,res])=>weeks.forEach(w=>{if(show!==null&&w>show)for(const k in res)res[k][w]=null;
       if(IQ.commonTarget!==null&&IQ.commonTarget!==undefined)res.target[w]=res.in_lots[w]!==null?IQ.commonTarget:null}));
@@ -1807,7 +1810,7 @@ function wrBuild(inp){
       const rej=res.rej_lot[show]||0;ti+=lots;tr+=rej;lines.push(`${name}: ${fmtComma(lots)} lots, ${fmtComma(rej)} reject (${pyFixed(rej/lots*100,2)}%)`);if(lots)per[name]=rej/lots*100});
     if(inp.iqcFolderName)check(true,`IQC folder used: ${inp.iqcFolderName}`);
     let picture=null;try{if(results.length)picture=iqcChartPicture(results,IQ,weeks,show)}catch(e){check(false,`IQC: could not draw the charts (${e.message})`)}
-    iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results,rej:mil};
+    iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results,rej:mil,rejRw,rw};
   }
   /* ---- JS ---- */
   let jsr=null;
@@ -1825,7 +1828,11 @@ function wrBuild(inp){
   const npiLabel=S.npi1.label||S.npi1.project;let cp=inp.cpOverride!==null&&inp.cpOverride!==undefined&&inp.cpOverride!==""?+inp.cpOverride:null;
   if(cp===null&&iq&&S.npi1.project in iq.per)cp=iq.per[S.npi1.project];
   const cpS=cp!==null?`For this week ${npiLabel}'s incoming materials, the LRR is ${pyFixed(cp,2)}%.`:`For this week ${npiLabel}'s incoming materials, the LRR is not available.`;
-  const n=Math.trunc(+inp.a19||0),L2=S.npi2.label;
+  const L2=S.npi2.label,a19In=String(inp.a19??"").trim();let n;
+  if(a19In!==""){n=Math.trunc(+a19In||0);check(true,`${L2} reject lots: ${n} (typed in)`)}
+  else{const pn=npi2Project(S);n=iq&&pn&&iq.rejRw&&pn in iq.rejRw?iq.rejRw[pn]:null;
+    if(n===null){n=0;check(false,`${L2} reject lots: no IQC data for ${pn||"the NPI 2 project"} in WK${iq&&iq.rw||week} - counted as 0, type the number if needed`)}
+    else check(true,`${L2} reject lots: ${n} (IQC ${pn} file, WK${iq.rw})`)}
   const a19S=n===0?`For ${L2}, no lots were rejected this week.`:`For ${L2}, ${n} lot${n===1?" was":"s were"} rejected this week.`;
   const ca=iq?iq.ca:null,vl=inp.vlrr===""||inp.vlrr===null||inp.vlrr===undefined?null:+inp.vlrr;
   let qS=ca!==null?`For this week, ${S.site}'s incoming materials, the LRR is ${pyFixed(ca,2)}%`:`For this week, ${S.site}'s incoming materials, the LRR is not available`;
@@ -1946,11 +1953,12 @@ function wsProjRow(p={}){const tr=document.createElement("tr");
 function wsPlantRow(code="",bu=""){const tr=document.createElement("tr");tr.innerHTML=`<td><input data-k="code" value="${esc(code)}"></td><td><input data-k="bu" value="${esc(bu)}"></td><td><button class="x" type="button" aria-label="Remove plant">×</button></td>`;
   tr.querySelector(".x").onclick=()=>tr.remove();$("ws_plants").appendChild(tr)}
 function wsFillNpi1(){const cur=$("ws_npi1").value||(wsDraft&&wsDraft.npi1.project);const names=[...$("ws_projects").querySelectorAll('[data-k="name"]')].map(i=>i.value.trim()).filter(Boolean);
-  $("ws_npi1").innerHTML=`<option value="">(none)</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("")}
+  $("ws_npi1").innerHTML=`<option value="">(none)</option>`+names.map(n=>`<option${n===cur?" selected":""}>${esc(n)}</option>`).join("");
+  const c2=$("ws_npi2p").value||(wsDraft&&wsDraft.npi2&&wsDraft.npi2.project)||"";$("ws_npi2p").innerHTML=`<option value="">(auto: name in NPI 2 name)</option>`+names.map(n=>`<option${n===c2?" selected":""}>${esc(n)}</option>`).join("")}
 function wsFill(S){wsDraft=S;
   $("ws_company").value=S.companyLabel||"";$("ws_site").value=S.site||"";$("ws_folder").value=S.iqc.folderPattern||"";$("ws_caTarget").value=S.iqc.caTarget??"";
   $("ws_before").value=S.iqc.weeksBefore??7;$("ws_after").value=S.iqc.weeksAfter??3;
-  $("ws_projects").innerHTML="";(S.iqc.projects||[]).forEach(wsProjRow);if(!(S.iqc.projects||[]).length)wsProjRow();wsFillNpi1();$("ws_npi1").value=S.npi1.project||"";
+  $("ws_projects").innerHTML="";(S.iqc.projects||[]).forEach(wsProjRow);if(!(S.iqc.projects||[]).length)wsProjRow();wsFillNpi1();$("ws_npi1").value=S.npi1.project||"";$("ws_npi2p").value=S.npi2.project||"";
   $("ws_npi1Label").value=S.npi1.label||"";$("ws_npi2Label").value=S.npi2.label||"";$("ws_npi2Title").value=S.npi2.title||"";$("ws_npi2Input").value=S.npi2.inputLabel||"";
   $("ws_jsWord").value=S.js.nameWord||"";$("ws_jsSheet").value=S.js.sheet??"";$("ws_oldDays").value=S.js.oldDays??90;$("ws_high").value=S.js.highAmount??"";
   $("ws_plants").innerHTML="";const pl=Object.entries(S.js.plantToBu||{});pl.forEach(([c,b])=>wsPlantRow(c,b));if(!pl.length)wsPlantRow();
@@ -1962,7 +1970,7 @@ function wsCollect(){const S=JSON.parse(JSON.stringify(wsDraft||WR_DEFAULTS));
   S.iqc.projects=[...$("ws_projects").querySelectorAll("tr")].map(tr=>{const g=k=>tr.querySelector(`[data-k="${k}"]`).value.trim();const p={name:g("name"),match:g("match")||g("name"),type:g("type"),sheet:g("sheet")||null};
     if(p.type==="raw"){const t=g("target");p.target=t===""?null:+t}return p}).filter(p=>p.name);
   S.npi1={project:$("ws_npi1").value,label:$("ws_npi1Label").value.trim()};
-  S.npi2={label:$("ws_npi2Label").value.trim()||"NPI 2 projects",title:$("ws_npi2Title").value.trim()||"NPI 2 Projects",inputLabel:$("ws_npi2Input").value.trim()};
+  S.npi2={project:$("ws_npi2p").value,label:$("ws_npi2Label").value.trim()||"NPI 2 projects",title:$("ws_npi2Title").value.trim()||"NPI 2 Projects",inputLabel:$("ws_npi2Input").value.trim()};
   S.js.nameWord=$("ws_jsWord").value.trim();S.js.sheet=$("ws_jsSheet").value.trim()||0;S.js.oldDays=wsNum("ws_oldDays")??90;S.js.highAmount=wsNum("ws_high");
   S.js.plantToBu={};[...$("ws_plants").querySelectorAll("tr")].forEach(tr=>{const c=tr.querySelector('[data-k="code"]').value.trim(),b=tr.querySelector('[data-k="bu"]').value.trim();if(c&&b)S.js.plantToBu[c]=b});
   const T=S.slide1;T.cpLrrTarget=wsNum("ws_cpT")??0.5;T.incomingLrrTarget=wsNum("ws_inT")??0.5;T.vlrrTarget=wsNum("ws_vlT")??0.5;T.a19RejectYellow=wsNum("ws_a19Y")??1;T.a19RejectRed=wsNum("ws_a19R")??3;
