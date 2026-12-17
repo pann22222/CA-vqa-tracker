@@ -340,7 +340,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   </div>
   <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (all open issues) after the 4 slides</label>
   <p class="err" id="wrErr" style="margin:0 0 10px"></p>
-  <div class="row"><button class="btn" id="wrClose">Close</button><button class="btn primary" id="wrGo">Make weekly report</button></div>
+  <div class="row"><button class="btn" id="wrClose">Close</button><button class="btn" id="wrGoX">Fill GVQA Excel</button><button class="btn primary" id="wrGo">Make PowerPoint</button></div>
   <div id="wrOut" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
     <h4 style="margin:0 0 6px;font-size:14px">Summary paragraph</h4>
     <textarea id="wrSummary" style="width:100%;min-height:110px;border:1px solid var(--line2);border-radius:8px;padding:8px;background:var(--card);font:13px/1.5 inherit"></textarea>
@@ -2001,13 +2001,14 @@ async function gvqaRun(dir,week,D){
   if(!saved){const url=URL.createObjectURL(new Blob([r.buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));const a=document.createElement("a");a.href=url;a.download=out;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
   return {...r,src:src.name,out,saved};
 }
-$("wrGo").onclick=async()=>{
-  const err=m=>{$("wrErr").textContent=m};err("");
+async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Excel only
+  const err=m=>{$("wrErr").textContent=m};err("");const btn=mode==="xlsx"?$("wrGoX"):$("wrGo"),btnTxt=btn.textContent;
   if(!wrS){err("Load weekly_settings.json first.");return}
-  if(wrDir.gvqa){try{await wrDir.gvqa.requestPermission({mode:"readwrite"})}catch(e){}}   // ask now, while the click still counts
+  if(mode==="xlsx"&&!wrDir.gvqa){err("Choose the GVQA Excel folder first.");return}
+  if(mode==="xlsx"&&wrDir.gvqa){try{await wrDir.gvqa.requestPermission({mode:"readwrite"})}catch(e){}}   // ask now, while the click still counts
   for(const k of ["iqc","js"])if(!wrDir[k]||await wrPerm(wrDir[k])!=="granted"){err(`Choose the ${k==="iqc"?"IQC reports":"JS stock"} folder and allow access first.`);return}
   const week=+$("wrWeek").value;if(!week){err("Enter the report week.");return}const iqcIn=+$("wrIqcWeek").value||null,jsIn=+$("wrJsWeek").value||null;
-  $("wrGo").disabled=true;$("wrGo").textContent="Making the report…";
+  btn.disabled=true;btn.textContent=mode==="xlsx"?"Filling the Excel…":"Making the PowerPoint…";
   try{
     const iqDir=await wrIqcFolder(wrDir.iqc,iqcIn,wrS,week).catch(e=>{err(e.message);return null});
     const iqcWeek=iqcIn||(iqDir?(wrFileWeek(iqDir.name)||week-1):week-1);
@@ -2018,20 +2019,22 @@ $("wrGo").onclick=async()=>{
     const jsWeek=jsIn||(wks.length?(upTo.length?Math.max(...upTo):Math.max(...wks)):week);   // newest JS file up to the report week
     const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const prev=wrPrevWeek(wks,jsWeek);if(prev!==null)pick.push(newest(byW[prev]))}
     const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
-    let issueList=null,issueAssets=null;if($("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
+    let issueList=null,issueAssets=null;if(mode==="ppt"&&$("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
       showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,issueList,issueAssets,today:new Date()});
-    const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));const name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
-    const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
-    if(wrDir.gvqa){try{const g=await gvqaRun(wrDir.gvqa,week,r.gvqa);
+    let name="";if(mode==="ppt"){const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
+    const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
+    if(mode==="xlsx"){try{const g=await gvqaRun(wrDir.gvqa,week,r.gvqa);
         r.checks.push([true,`GVQA Excel: ${g.src} → ${g.out} ${g.saved?"(saved in "+wrDir.gvqa.name+")":"(downloaded)"}`]);g.done.forEach(m=>r.checks.push([true,"GVQA "+m]));g.miss.forEach(m=>r.checks.push([false,"GVQA "+m]))}
-      catch(e){console.error(e);r.checks.push([false,"GVQA Excel not filled: "+e.message])}}
+      catch(e){console.error(e);r.checks.push([false,"GVQA Excel not filled: "+e.message])}
+      if(r.jsr===null&&!r.iq)r.checks.push([false,"IQC and JS data missing - only the tracker numbers were filled"])}
     $("wrSummary").value=r.summary;
     $("wrChecks").innerHTML=r.checks.map(([ok,m])=>`<li class="${ok?"agok":"ago"}">${ok?"OK":"!!"} ${esc(m)}</li>`).join("")+`<li>Overall status on slide 1: <b>${r.overall.toUpperCase()}</b></li>`;
-    $("wrOut").classList.remove("hidden");toast(`Downloaded ${name}`);
+    $("wrOut").classList.remove("hidden");toast(mode==="ppt"?`Downloaded ${name}`:"GVQA Excel done - see the check list");
   }catch(e){console.error(e);err("Something went wrong: "+e.message)}
-  finally{$("wrGo").disabled=false;$("wrGo").textContent="Make weekly report"}
-};
+  finally{btn.disabled=false;btn.textContent=btnTxt}
+}
+$("wrGo").onclick=()=>wrRun("ppt");$("wrGoX").onclick=()=>wrRun("xlsx");
 $("wrCopy").onclick=async()=>{try{await navigator.clipboard.writeText($("wrSummary").value);toast("Summary copied")}catch(e){$("wrSummary").select();document.execCommand("copy");toast("Summary copied")}};
 
 
