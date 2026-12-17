@@ -1857,7 +1857,9 @@ function wrBuild(inp){
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
-  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,jsParas:jsr?bus(S.js).map(b=>String(jsr.paragraphs[b]||"").replace(/^Based on the review of\s+/i,"")).filter(Boolean).join(" "):""};
+  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,per:iq?iq.per:null,mil:iq?iq.rej:null,vlrr:vl,
+    overdue:issues.filter(overdue).length,overdueIds:issues.filter(overdue).map(i=>String(i.id).replace(/^VQA-\d{4}-/,"")+" "+trunc(i.partDesc||"",30)).join(", "),
+    newMajor:issues.filter(i=>(i.severity==="Critical"||i.severity==="Major")&&i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).map(i=>`${trunc(i.partDesc||i.partNo||i.id,30)} (${i.severity})`),jsParas:jsr?bus(S.js).map(b=>String(jsr.paragraphs[b]||"").replace(/^Based on the review of\s+/i,"")).filter(Boolean).join(" "):""};
   return {pres,summary,checks,overall:s1.overall,iq,jsr,gvqa};
 }
 
@@ -1955,6 +1957,43 @@ function gvqaIssueLines(list){
     const d=String(i.description||"").replace(/\s+/g," ").trim();const first=(d.match(/^.*?[.;](?=\s|$)/)||[d])[0].replace(/[.;]$/,"");
     const meta=[i.partNo,i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.severity].filter(Boolean).join(" · ");
     return `• ${String(i.id).replace(/^VQA-\d{4}-/,"")} ${trunc(i.partDesc||"",40)}${meta?` (${meta})`:""} – ${trunc(first,120)}; ${i.status||""}`})}
+// Score sheet rules (one row per item, found by its Description): this week's value (column left of Score), the score, and a one-line summary
+const fmtM=v=>{const a=Math.abs(v);return (v<0?"-":"")+(a>=1e6?"$"+(a/1e6).toFixed(3)+"M":a>=1e3?"$"+(a/1e3).toFixed(1)+"K":"$"+Math.round(a))};
+const plural=(n,w,ws)=>`${n} ${n===1?w:(ws||w+"s")}`;
+function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
+  const done=[],miss=[],V=colLet(SC-1),H=colLet(SC),SUM=colLet(SC+1);const rows=[];
+  for(let r=hdr+1;r<hdr+30;r++){const d=G.text(sh,"C"+r).replace(/\s+/g," ").trim();if(!d)continue;if(/^sub ?score|^result/i.test(G.text(sh,"B"+r).trim()))break;rows.push([r,d])}
+  const row=re=>(rows.find(([,d])=>re.test(d))||[])[0];const exp=r=>+G.text(sh,"E"+r)||0;const val=r=>{const t=G.text(sh,V+r).trim();return t===""?null:+t};
+  const put=(r,v,score,text,label)=>{if(v!==undefined)(typeof v==="number"?G.num(sh,V+r,v):G.str(sh,V+r,v));if(score!==undefined&&score!==null)G.num(sh,H+r,score);G.str(sh,SUM+r,text);done.push(`${site} sheet – ${label}: ${text}`)};
+  let r;
+  // 1. 8D/SCAR/CAPA from customer: value is typed by you; summary follows it
+  if((r=row(/8D\/SCAR\/CAPA/i))&&!/on time/i.test(G.text(sh,"C"+r))){const n=val(r)||0;
+    put(r,undefined,null,n?`${plural(n,"material issue")} with 8D/SCAR/CAPA from customer as of ${wk}.`:`No market or customer complaint reported as of ${wk}.`,"8D/SCAR/CAPA")}
+  // 2. on-time response: tracker issues whose 8D is overdue
+  if(r=row(/on time/i)){const n=D.overdue;const e=exp(r);put(r,n,n===0?e:n===1?Math.max(0,e-10):0,n?`${plural(n,"8D/SCAR/CAPA response")} overdue (over 7 working days): ${D.overdueIds}.`:"No overdue customer or BU response; 7-working-day requirement met.","On-time response")}
+  // 3. LRR: IQC data
+  if((r=row(/Incoming Reject|\(LRR\)/i))&&D.ca!==null){const ok=D.ca<=0.5,lots=D.mil,top=D.per?Object.entries(D.per).sort((a,b)=>b[1]-a[1])[0]:null;
+    const lot=lots===null?"":lots?`received ${plural(lots,"NG lot")} in ${wk}`:`no NG lots in ${wk}`;
+    put(r,pyRound(D.ca/100,6),ok?exp(r):0,ok?`LRR ${pyFixed(D.ca,2)}% within target (≤0.5%)${lot?"; "+lot:""}.`:`${lot?lot[0].toUpperCase()+lot.slice(1)+"; ":""}LRR ${pyFixed(D.ca,2)}% over target (≤0.5%)${top&&top[1]>0?`, mainly ${top[0]} (${pyFixed(top[1],2)}%)`:""}.`,"LRR")}
+  else if(row(/Incoming Reject|\(LRR\)/i))miss.push(`${site} sheet: LRR row not filled (no IQC LRR)`);
+  // 4. VLRR: the Line VLRR (%) you type in the weekly window + tracker line issues
+  if(r=row(/VLRR/i)){const v=D.vlrr,e=exp(r),k=D.kpi;const sc=v===null?null:v<=0.5?e:v<=0.6?Math.max(0,e-5):v<=0.7?Math.max(0,e-10):0;
+    const issuesTxt=`${plural(k.VLRR,"line issue")} tracked: ${k.VLRR-k.Open} closed this week, ${k.Open} ongoing`;
+    put(r,v===null?undefined:pyRound(v/100,6),sc,v===null?`${issuesTxt}.`:`VLRR ${fmtG(v)}% ${v<=0.5?"within":"over"} target (≤0.5%); ${issuesTxt}.`,"VLRR")}
+  // 5. FMR/FMA: new Critical/Major issues found this week on the tracker
+  if(r=row(/FMR|FMA/i)){const L=D.newMajor,n=L.length,e=exp(r);put(r,n,n===0?e:n===1?Math.max(0,e-5):n===2?Math.max(0,e-10):0,
+    n?`${wk} encountered ${plural(n,"major material issue")} from production: ${L.join("; ")}.`:`No new major material issue from production in ${wk}.`,"FMR/FMA")}
+  // 6. spec change without CN: value is typed by you
+  if(r=row(/spec.*chang/i)){const n=val(r)||0;put(r,undefined,null,n?`${plural(n,"material spec change")} without CN notice.`:"No material specification change encountered without formal notification.","Spec change")}
+  // 7. JS stock: value / items / quantity reduced in any BU = full score
+  if((r=row(/JS stock/i))&&D.js){const parts=[],red=Object.values(D.js).some(v=>v.change<0||v.removed>0);
+    for(const [bu,v] of Object.entries(D.js))parts.push(`${bu} ${fmtComma(v.items)} items (${fmtM(v.amount)}), ${v.change>0?"+":v.change<0?"−":""}${fmtM(Math.abs(v.change))} vs last week${v.removed?`, ${plural(v.removed,"item")} removed`:""}`);
+    put(r,"Y",red?exp(r):0,`JS STOCKS: ${wk} ${parts.join("; ")}.`,"JS stock")}
+  // grade from the total score
+  let tot=0;rows.forEach(([rr])=>{const t=+G.text(sh,H+rr);if(Number.isFinite(t))tot+=t});
+  const res=G.find(sh,(t,rf)=>/^Grade$/i.test(t))[0];if(res){const gr=refSplit(res)[1],gc=colLet(SC-2);const g=tot>=90?"A":tot>=80?"B":tot>=70?"C":"D";G.str(sh,gc+gr,g);done.push(`${site} sheet – total score ${tot}, grade ${g}`)}
+  return {done,miss};
+}
 async function gvqaFill(buf,D){
   const G=await gvqaOpen(buf),done=[],miss=[],wk=`WK${String(D.week).padStart(2,"0")}`,site=D.site;
   const retitle=(doc,ref)=>{const t=G.text(doc,ref);if(/WK\s*\d+/i.test(t))G.str(doc,ref,t.replace(/WK\s*\d+/i,wk))};
@@ -1999,10 +2038,8 @@ async function gvqaFill(buf,D){
   sh=await G.sheet(site);
   if(sh){retitle(sh,"B1");const sc=G.find(sh,(t,r)=>/^Score/i.test(t))[0];
     if(sc){const n=refSplit(sc)[1],c=refSplit(sc)[0];G.str(sh,colLet(c-1)+n,wk);G.str(sh,colLet(c-2)+n,new Date().toLocaleString("en-US",{month:"short"}))}
-    const lr=G.find(sh,t=>/Incoming Reject|\(LRR\)/i.test(t))[0];
-    if(lr&&sc&&D.ca!==null){const n=refSplit(lr)[1],c=refSplit(sc)[0];const exp=+G.text(sh,"E"+n)||0;
-      G.num(sh,colLet(c-1)+n,pyRound(D.ca/100,6));G.num(sh,colLet(c)+n,D.ca<=0.5?exp:0);G.str(sh,colLet(c+1)+n,`The overall LRR for ${site} was ${pyFixed(D.ca,2)}% this week.`);
-      done.push(`${site} sheet: ${wk}, LRR ${pyFixed(D.ca,2)}%, score ${D.ca<=0.5?exp:0}`)}else miss.push(`${site} sheet: LRR row not filled${D.ca===null?" (no IQC LRR)":""}`)}else miss.push(`No "${site}" sheet`);
+    if(sc){const sr=refSplit(sc),SC=sr[0];const r=gvqaScoreRows(G,sh,SC,sr[1],D,wk,site);done.push(...r.done);miss.push(...r.miss)}else miss.push(`${site} sheet: no "Score" column found`)
+  }else miss.push(`No "${site}" sheet`);
   return {buf:await G.save(),done,miss};
 }
 // newest GVQA file up to the report week -> filled copy named for the report week (same folder)
