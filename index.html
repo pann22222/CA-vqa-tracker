@@ -1983,9 +1983,9 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   if(r=row(/VLRR/i)){const v=D.vlrr,e=exp(r),k=D.kpi;const sc=v===null?null:v<=0.5?e:v<=0.6?Math.max(0,e-5):v<=0.7?Math.max(0,e-10):0;
     const issuesTxt=`${plural(k.VLRR,"line issue")} tracked: ${k.VLRR-k.Open} closed this week, ${k.Open} ongoing`;
     put(r,v===null?undefined:pyRound(v/100,6),sc,v===null?`${issuesTxt}.`:`VLRR ${fmtG(v)}% ${v<=0.5?"within":"over"} target (≤0.5%); ${issuesTxt}.`,"VLRR")}
-  // 5. FMR/FMA: new Critical/Major issues found this week on the tracker
-  if(r=row(/FMR|FMA/i)){const L=D.newMajor,n=L.length,e=exp(r);put(r,n,n===0?e:n===1?Math.max(0,e-5):n===2?Math.max(0,e-10):0,
-    n?`${wk} encountered ${plural(n,"major material issue")} from production: ${L.join("; ")}.`:`No new major material issue from production in ${wk}.`,"FMR/FMA")}
+  // 5. FMR/FMA: number you type (counted only when the line has to stop); score from it
+  if(r=row(/FMR|FMA/i)){const n=val(r)||0,e=exp(r);put(r,undefined,n===0?e:n===1?Math.max(0,e-5):n===2?Math.max(0,e-10):0,
+    n?`${wk} encountered ${plural(n,"major material issue")} that stopped the production line.`:`No material issue stopped the production line in ${wk}.`,"FMR/FMA")}
   // 6. spec change without CN: value is typed by you
   if(r=row(/spec.*chang/i)){const n=val(r)||0;put(r,undefined,null,n?`${plural(n,"material spec change")} without CN notice.`:"No material specification change encountered without formal notification.","Spec change")}
   // 7. JS stock: value / items / quantity reduced in any BU = full score
