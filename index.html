@@ -337,6 +337,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <label><span id="wrNpi2Lbl">NPI 2 reject lots this week</span><input id="wrNpi2" type="number" min="0" placeholder="auto: from the IQC file"></label>
     <label>Line VLRR (%)<input id="wrVlrr" type="number" min="0" step="any" value="0"></label>
     <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
+    <label style="grid-column:span 3">Main NG lot reason <span class="days">(for the GVQA LRR summary)</span><input id="wrNgReason" type="text" value="cosmetic"></label>
   </div>
   <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (all open issues) after the 4 slides</label>
   <p class="err" id="wrErr" style="margin:0 0 10px"></p>
@@ -1857,7 +1858,7 @@ function wrBuild(inp){
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
-  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,per:iq?iq.per:null,mil:iq?iq.rej:null,vlrr:vl,
+  const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,per:iq?iq.per:null,mil:iq?iq.rej:null,rejBy:iq?iq.rejRw:null,ngReason:inp.ngReason??"cosmetic",vlrr:vl,
     overdue:issues.filter(overdue).length,overdueIds:issues.filter(overdue).map(i=>String(i.id).replace(/^VQA-\d{4}-/,"")+" "+trunc(i.partDesc||"",30)).join(", "),
     newMajor:issues.filter(i=>(i.severity==="Critical"||i.severity==="Major")&&i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).map(i=>`${trunc(i.partDesc||i.partNo||i.id,30)} (${i.severity})`),jsParas:jsr?bus(S.js).map(b=>String(jsr.paragraphs[b]||"").replace(/^Based on the review of\s+/i,"")).filter(Boolean).join(" "):""};
   return {pres,summary,checks,overall:s1.overall,iq,jsr,gvqa};
@@ -1973,8 +1974,10 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   if(r=row(/on time/i)){const n=D.overdue;const e=exp(r);put(r,n,n===0?e:n===1?Math.max(0,e-10):0,n?`${plural(n,"8D/SCAR/CAPA response")} overdue (over 7 working days): ${D.overdueIds}.`:"No overdue customer or BU response; 7-working-day requirement met.","On-time response")}
   // 3. LRR: IQC data
   if((r=row(/Incoming Reject|\(LRR\)/i))&&D.ca!==null){const ok=D.ca<=0.5,lots=D.mil,top=D.per?Object.entries(D.per).sort((a,b)=>b[1]-a[1])[0]:null;
-    const lot=lots===null?"":lots?`received ${plural(lots,"NG lot")} in ${wk}`:`no NG lots in ${wk}`;
-    put(r,pyRound(D.ca/100,6),ok?exp(r):0,ok?`LRR ${pyFixed(D.ca,2)}% within target (≤0.5%)${lot?"; "+lot:""}.`:`${lot?lot[0].toUpperCase()+lot.slice(1)+"; ":""}LRR ${pyFixed(D.ca,2)}% over target (≤0.5%)${top&&top[1]>0?`, mainly ${top[0]} (${pyFixed(top[1],2)}%)`:""}.`,"LRR")}
+    const by=D.rejBy?Object.entries(D.rejBy).filter(([,n])=>n>0).sort((a,b)=>b[1]-a[1]):[];const reason=String(D.ngReason||"").trim();
+    const from=by.length?`, mostly from ${by[0][0]} (${plural(by[0][1],"lot")})`:"";
+    const lot=lots===null?"":lots?`received ${plural(lots,"NG lot")} in ${wk}${from}${reason?`, mainly ${reason} issues`:""}`:`no NG lots in ${wk}`;
+    put(r,pyRound(D.ca/100,6),ok?exp(r):0,ok?`LRR ${pyFixed(D.ca,2)}% within target (≤0.5%)${lot?"; "+lot:""}.`:`${lot?lot[0].toUpperCase()+lot.slice(1)+"; ":""}LRR ${pyFixed(D.ca,2)}% over target (≤0.5%)${!from&&top&&top[1]>0?`, mainly ${top[0]} (${pyFixed(top[1],2)}%)`:""}.`,"LRR")}
   else if(row(/Incoming Reject|\(LRR\)/i))miss.push(`${site} sheet: LRR row not filled (no IQC LRR)`);
   // 4. VLRR: the Line VLRR (%) you type in the weekly window + tracker line issues
   if(r=row(/VLRR/i)){const v=D.vlrr,e=exp(r),k=D.kpi;const sc=v===null?null:v<=0.5?e:v<=0.6?Math.max(0,e-5):v<=0.7?Math.max(0,e-10):0;
@@ -2074,7 +2077,7 @@ async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Exc
     const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
     let issueList=null,issueAssets=null;if(mode==="ppt"&&$("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
-      showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,issueList,issueAssets,today:new Date()});
+      showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,ngReason:$("wrNgReason").value,issueList,issueAssets,today:new Date()});
     let name="";if(mode==="ppt"){const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
     if(mode==="xlsx"){try{const g=await gvqaRun(wrDir.gvqa,week,r.gvqa);
