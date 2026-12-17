@@ -297,7 +297,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <label><input type="radio" name="expScope" value="open" checked> All open issues</label>
     <label><input type="radio" name="expScope" value="filtered"> Only issues shown with current filters</label>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:14px" class="sevpick"><span class="days" style="margin:0">Severity:</span><label><input type="checkbox" name="expSev" value="Critical" checked> <span class="tag CR">CR</span> Critical</label><label><input type="checkbox" name="expSev" value="Major" checked> <span class="tag MA">MA</span> Major</label><label><input type="checkbox" name="expSev" value="Minor" checked> <span class="tag MI">MI</span> Minor</label><label><input type="checkbox" name="expSev" value="" checked> Not set</label></div>
-    <label style="margin-top:4px"><input type="checkbox" id="expDetail" checked> Add a detail slide for each issue</label>
+    <label style="margin-top:4px"><input type="checkbox" id="expDetail" checked> Add a detail slide for each issue (not for Minor)</label>
   </div>
   <label style="display:block;font-size:14px;margin-bottom:10px"><input type="checkbox" id="expSave"> Also save a copy in the tracker's "reports" folder</label>
   <p class="days" style="margin:0 0 12px">The PowerPoint downloads to your computer (usually the Downloads folder). Add a file named logo.png to your tracker folder to show your logo.</p>
@@ -1048,6 +1048,7 @@ function addIssueSlides(pres,list,opts,assets){
 
   /* detail */
   if(opts.detail)for(const i of list){
+    if(i.severity==="Minor")continue;   // Minor issues: summary table only, no detail slide
     const s=pres.addSlide();header(s,`${i.id} | ${opts.week} material issue tracking`);
     const num=String(i.id).replace(/^VQA-\d{4}-/,"");
     s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:0.76,w:0.62,h:0.36,fill:{color:NAVY},line:{color:NAVY}});
