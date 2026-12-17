@@ -1053,10 +1053,7 @@ function addIssueSlides(pres,list,opts,assets){
     const num=String(i.id).replace(/^VQA-\d{4}-/,"");
     s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:0.76,w:0.62,h:0.36,fill:{color:NAVY},line:{color:NAVY}});
     tb(s,num,{x:0.4,y:0.76,w:0.62,h:0.36,fontSize:14,bold:true,color:"FFFFFF",align:"center",valign:"middle"});
-    tb(s,trunc(i.partDesc||"Issue",28)+(i.defectType?": "+i.defectType.toLowerCase():""),{x:1.14,y:0.76,w:4.9,h:0.36,fontSize:16,bold:true,color:NAVY,valign:"middle"});
-    const a=actionOf(i),c=ACT[a]||ACT.Us;
-    s.addShape(pres.shapes.RECTANGLE,{x:6.15,y:0.79,w:1.75,h:0.3,fill:{color:c[0]},line:{color:c[0]}});
-    tb(s,a?"● Action on: "+a:"● Closed",{x:6.15,y:0.79,w:1.75,h:0.3,fontSize:9.5,bold:true,color:c[1],align:"center",valign:"middle"});
+    tb(s,trunc(i.partDesc||"Issue",40)+(i.defectType?": "+i.defectType.toLowerCase():""),{x:1.14,y:0.76,w:6.7,h:0.36,fontSize:16,bold:true,color:NAVY,valign:"middle"});
     const d=daysOpen(i),late=isOpen(i)&&((i.nextDue&&i.nextDue<today)||overdue(i));
     const info=[["Customer",i.customer],["Vendor",i.supplier],["P/N",[i.partNo,i.custPartNo].filter(Boolean).join(" / ")],["Model",i.project]];
     tb(s,info.flatMap(([k,v],n)=>[{text:k+" ",options:{color:SUB}},{text:(v||"–")+(n<info.length-1?"     ":""),options:{bold:true,color:INK}}]),{x:0.4,y:1.2,w:9.2,h:0.26,fontSize:10,valign:"middle",fit:"shrink"});
