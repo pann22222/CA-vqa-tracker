@@ -2006,7 +2006,7 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   const res=G.find(sh,(t,rf)=>/^Grade$/i.test(t))[0];if(res){const gr=refSplit(res)[1],gc=colLet(SC-2);const g=tot>=90?"A":tot>=80?"B":tot>=70?"C":"D";G.str(sh,gc+gr,g);done.push(`${site} sheet – total score ${tot}, grade ${g}`)}
   return {done,miss};
 }
-// NPI readiness sheet: per model, material issues found THIS WEEK: Total / Done (already closed) from the tracker.
+// NPI readiness sheet: per model, Total = tracker issues found THIS WEEK + IQC reject lots of the week; Done = the closed issues + the reject lots.
 // An issue goes to the row whose Model matches its Project / Model; if none, to the first model row of its customer's account (e.g. ChargePoint -> MilkyWay, Omnion -> its one model).
 async function gvqaNpiReadiness(G,D,site,done,miss){
   const sh=await G.sheet("NPI readi.");if(!sh){miss.push('No "NPI readi." sheet');return}
@@ -2025,8 +2025,11 @@ async function gvqaNpiReadiness(G,D,site,done,miss){
   const lost=[];
   const w0=wkStartISO(),w1=wkEndISO();
   for(const i of (D.allIssues||[]).filter(i=>i.dateFound&&i.dateFound>=w0&&i.dateFound<=w1)){const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^VQA-\d{4}-/,""));continue}r.t++;if(!isOpen(i))r.d++}
+  // + IQC reject lots of the week, per IQC project (counted as done, like MIL on the slides)
+  const lotTxt=[];for(const [pn,n] of Object.entries(D.rejBy||{})){if(!n)continue;const r=modelHit(pn)||acctHit(pn);if(!r){miss.push(`NPI readi.: no row for IQC project ${pn} (${n} reject lots)`);continue}r.t+=n;r.d+=n;lotTxt.push(`${pn} ${n} → ${r.model||r.acct}`)}
   for(const r of rows){G.num(sh,P+r.n,r.t);G.num(sh,Q+r.n,r.d);G.num(sh,R+r.n,r.t?pyRound(r.d/r.t,4):0)}
-  done.push("NPI readi.: new this week (closed/total) "+(rows.filter(r=>r.t).map(r=>`${r.model||r.acct} ${r.d}/${r.t}`).join(", ")||"none"));
+  if(lotTxt.length)done.push("NPI readi.: reject lots added "+lotTxt.join(", "));
+  done.push("NPI readi.: new issues + reject lots (done/total) "+(rows.filter(r=>r.t).map(r=>`${r.model||r.acct} ${r.d}/${r.t}`).join(", ")||"none"));
   if(lost.length)miss.push(`NPI readi.: no model row for issue ${lost.join(", ")} (set its Project / Model or Customer)`)
 }
 async function gvqaFill(buf,D){
