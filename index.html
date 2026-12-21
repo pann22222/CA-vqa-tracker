@@ -1009,10 +1009,10 @@ function splitRC(t){t=String(t||"").trim();if(!t)return ["",""];
 function statusLines(i,n){return String(i.timeline||"").split("\n").map(s=>s.trim()).filter(Boolean).slice(-n).reverse().map(l=>{const m=l.match(/^(\S*\d\S*)\s+(.*)$/);return m?[m[1],m[2]]:["",l]})}
 function isoWeek(d=new Date()){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
 
-// Summary-slide numbers: MIL = IQC reject lots of the week (all IQC projects); VLRR = open + closed this week on the tracker;
+// Summary-slide numbers: MIL = IQC reject lots of the week (all IQC projects); VLRR = issues found this week on the tracker (new this week);
 // Open = open on the tracker; Closed = MIL + closed this week; Total issues = MIL + VLRR. Without MIL, MIL / Closed / Total stay blank.
-function issueKpis(mil){const o=issues.filter(isOpen).length,c=issues.filter(closedThisWeek).length,v=o+c,m=(mil===""||mil==null||!Number.isFinite(+mil))?null:+mil;
-  return {"Total issues":m===null?"":m+v,"MIL":m===null?"":m,"VLRR":v,"Open":o,"Closed":m===null?"":m+c}}
+function issueKpis(mil){const o=issues.filter(isOpen).length,c=issues.filter(closedThisWeek).length,v=issues.filter(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).length,m=(mil===""||mil==null||!Number.isFinite(+mil))?null:+mil;
+  const k={"Total issues":m===null?"":m+v,"MIL":m===null?"":m,"VLRR":v,"Open":o,"Closed":m===null?"":m+c};Object.defineProperty(k,"closedWk",{value:c});return k}
 function buildDeck(PG,list,opts,assets){const pres=new PG();pres.layout="LAYOUT_16x9";pres.title="CA issue report "+opts.week;addIssueSlides(pres,list,opts,assets);return pres}
 function addIssueSlides(pres,list,opts,assets){
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",RED="A32D2D",F="Calibri";
@@ -1990,7 +1990,7 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   else if(row(/Incoming Reject|\(LRR\)/i))miss.push(`${site} sheet: LRR row not filled (no IQC LRR)`);
   // 4. VLRR: the Line VLRR (%) you type in the weekly window + tracker line issues
   if(r=row(/VLRR/i)){const v=D.vlrr,e=exp(r),k=D.kpi;const sc=v===null?null:v<=0.5?e:v<=0.6?Math.max(0,e-5):v<=0.7?Math.max(0,e-10):0;
-    const issuesTxt=`${plural(k.VLRR,"line issue")} tracked: ${k.VLRR-k.Open} closed this week, ${k.Open} ongoing`;
+    const issuesTxt=`${plural(k.VLRR,"new line issue")} this week; ${k.closedWk} closed this week, ${k.Open} ongoing`;
     put(r,v===null?undefined:pyRound(v/100,6),sc,v===null?`${issuesTxt}.`:`VLRR ${fmtG(v)}% ${v<=0.5?"within":"over"} target (≤0.5%); ${issuesTxt}.`,"VLRR")}
   // 5. FMR/FMA: number you type (counted only when the line has to stop); score from it
   if(r=row(/FMR|FMA/i)){const n=val(r)||0,e=exp(r);put(r,undefined,n===0?e:n===1?Math.max(0,e-5):n===2?Math.max(0,e-10):0,
