@@ -2006,10 +2006,11 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   const res=G.find(sh,(t,rf)=>/^Grade$/i.test(t))[0];if(res){const gr=refSplit(res)[1],gc=colLet(SC-2);const g=tot>=90?"A":tot>=80?"B":tot>=70?"C":"D";G.str(sh,gc+gr,g);done.push(`${site} sheet – total score ${tot}, grade ${g}`)}
   return {done,miss};
 }
-// NPI readiness sheet: per model, material issues Total / Done (closed) from the tracker.
+// NPI readiness sheet: per model, material issues found THIS WEEK: Total / Done (already closed) from the tracker.
 // An issue goes to the row whose Model matches its Project / Model; if none, to the first model row of its customer's account (e.g. ChargePoint -> MilkyWay, Omnion -> its one model).
 async function gvqaNpiReadiness(G,D,site,done,miss){
   const sh=await G.sheet("NPI readi.");if(!sh){miss.push('No "NPI readi." sheet');return}
+  {const t=G.text(sh,"B1");if(/WK\s*\d+/i.test(t))G.str(sh,"B1",t.replace(/WK\s*\d+/i,"WK"+String(D.week).padStart(2,"0")))}
   const hdr=c=>G.find(sh,(t,r)=>new RegExp(c,"i").test(t)&&refSplit(r)[1]<=5)[0];
   const hM=hdr("^Model$"),hA=hdr("^Account$"),hI=hdr("Issues Closed|^Material issues$");
   if(!hM||!hI){miss.push("NPI readi.: Model or Material issues column not found");return}
@@ -2022,9 +2023,10 @@ async function gvqaNpiReadiness(G,D,site,done,miss){
   const modelHit=p=>{const k=norm(p);if(!k)return null;return rows.find(r=>norm(r.model)===k)||rows.find(r=>{const m=norm(r.model);return k.length>=3&&m.length>=3&&(m.includes(k)||k.includes(m))})||null};
   const acctHit=c=>{const k=norm(c);if(!k)return null;return rows.find(r=>{const a=norm(r.acct);return a.length>=3&&(k.includes(a)||a.includes(k)||(a==="chargepoint"&&/chp/.test(k)))})||null};
   const lost=[];
-  for(const i of (D.allIssues||[])){const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^VQA-\d{4}-/,""));continue}r.t++;if(!isOpen(i))r.d++}
+  const w0=wkStartISO(),w1=wkEndISO();
+  for(const i of (D.allIssues||[]).filter(i=>i.dateFound&&i.dateFound>=w0&&i.dateFound<=w1)){const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^VQA-\d{4}-/,""));continue}r.t++;if(!isOpen(i))r.d++}
   for(const r of rows){G.num(sh,P+r.n,r.t);G.num(sh,Q+r.n,r.d);G.num(sh,R+r.n,r.t?pyRound(r.d/r.t,4):0)}
-  done.push("NPI readi.: material issues "+rows.filter(r=>r.t).map(r=>`${r.model||r.acct} ${r.d}/${r.t}`).join(", "));
+  done.push("NPI readi.: new this week (closed/total) "+(rows.filter(r=>r.t).map(r=>`${r.model||r.acct} ${r.d}/${r.t}`).join(", ")||"none"));
   if(lost.length)miss.push(`NPI readi.: no model row for issue ${lost.join(", ")} (set its Project / Model or Customer)`)
 }
 async function gvqaFill(buf,D){
