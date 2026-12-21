@@ -31,6 +31,14 @@ h1{font-size:20px;font-weight:600;margin:0}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){.btn.primary{color:#0d1620}}
 .btn.danger{color:var(--danger)}
+.tkadd{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}.tkadd input,.tkadd select{border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:8px 10px}.tkadd #tkT{flex:1;min-width:240px}
+.tkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}.tkgrid .panel h3,.tkold summary{margin:0 0 10px;font-size:15px}
+.tkold{margin-top:14px}.tkold summary{cursor:pointer;font-weight:600}
+.tk{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--card);cursor:pointer}.tk:hover{border-color:var(--line2)}
+.tk.done .tkt{color:var(--sub)}.tkchk{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--line2);background:var(--card);color:#fff;font-weight:700;cursor:pointer;line-height:1;padding:0;margin-top:1px}.tk.done .tkchk{background:#127a12;border-color:#127a12}
+.tkb{min-width:0;flex:1}.tkt{font-weight:600;overflow-wrap:anywhere}.tkm{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:3px;align-items:center}
+.tkod{color:#b42318;font-weight:600}.tkw{color:#8a3415;font-weight:600}.tkl{font-size:12px;color:var(--sub);margin-top:3px;overflow-wrap:anywhere}
+.tkform{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tkf{display:flex;gap:6px;align-items:center}.tkf .lnk{border:0;background:none;color:var(--accent);text-decoration:underline;cursor:pointer;padding:2px 0;text-align:left;overflow-wrap:anywhere}.tkf .x{border:0;background:none;color:var(--danger);cursor:pointer;font-size:16px}
 .btn.small{padding:5px 10px;font-size:13px}
 .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;margin-bottom:14px}
 .kpi{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:12px 14px;cursor:pointer;text-align:left}
@@ -250,12 +258,13 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
 
   <section class="att" id="att"></section>
   <section class="toolbar">
-    <div class="tabs" id="tabs" role="tablist"><button data-v="board">Board</button><button data-v="table">Table</button><button data-v="dash">Dashboard</button></div>
+    <div class="tabs" id="tabs" role="tablist"><button data-v="board">Board</button><button data-v="table">Table</button><button data-v="dash">Dashboard</button><button data-v="tasks">Tasks</button></div>
     <input id="q" type="search" placeholder="Search part, P/N, supplier, notes">
   </section>
   <section class="chips" id="chips"></section>
   <section id="vBoard"></section>
   <section id="vTable" class="hidden"></section>
+  <section id="vTasks" class="hidden"></section>
   <section id="vDash" class="hidden">
     <div class="kpis" id="kpis"></div>
     <div class="panel" style="margin-bottom:14px"><h3>By Project / Model</h3><div id="chProject"></div></div>
@@ -279,6 +288,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   </div>
 </div>
 <div class="dialog" id="dlg"><div class="box"><p id="dlgText"></p><div class="row"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgYes">OK</button></div></div></div>
+<div class="dialog" id="tkDlg"><div class="box" id="tkBody" style="max-width:620px;max-height:92vh;overflow:auto"></div></div>
 <div class="dialog" id="wkDlg"><div class="box">
   <h3 style="margin:0 0 6px;font-size:16px">Which days count as "this week"</h3>
   <p class="days" style="margin:0 0 14px">Used for "new / closed this week", the Closed this week button and the Dashboard. Saved in this browser.</p>
@@ -760,7 +770,8 @@ function render(){
   $("wkSet").onclick=openWeekDlg;
   if($("projX"))$("projX").onclick=()=>{projF="";render()};
   if($("clearF"))$("clearF").onclick=()=>{custF="";sevF.clear();kpiFilter="";projF="";$("q").value="";render()};
-  ["vBoard","vTable","vDash"].forEach(id=>$(id).classList.add("hidden"));
+  ["vBoard","vTable","vDash","vTasks"].forEach(id=>$(id).classList.add("hidden"));
+  if(view==="tasks"){$("chips").innerHTML=`<button class="chip" id="wkSet2" title="Change which days count as this week">This week: ${wkShort(wkStartISO())} – ${wkShort(wkEndISO())} ⚙</button>`;$("wkSet2").onclick=openWeekDlg;$("vTasks").classList.remove("hidden");renderTasks();return}
   const list=filtered();
   if(view==="table"){$("vTable").classList.remove("hidden");renderTable(list)}
   else if(view==="dash"){$("vDash").classList.remove("hidden");renderDash()}
@@ -768,6 +779,82 @@ function render(){
 }
 $("q").addEventListener("input",()=>{clearTimeout(render.t);render.t=setTimeout(render,150)});
 
+
+/* ---------- Tasks: what I did this week, documents to follow up, where the file is saved (sheet "Tasks" in the tracker Excel) ---------- */
+let tasks=[];const TK_TYPES=["Task","Document follow-up"],TK_STATUS=["To do","Waiting","Done"];
+const TK_COLS=[["id","ID"],["title","Task"],["type","Type"],["issue","Related issue"],["due","Due date"],["status","Status"],["doneDate","Done date"],["location","File location"],["files","Files"],["note","Note"]];
+function readTasks(){const ws=wbOrig&&wbOrig.Sheets["Tasks"];if(!ws)return [];
+  return XLSX.utils.sheet_to_json(ws,{defval:""}).map(r=>{const o={};TK_COLS.forEach(([k,l])=>{let v=r[l];o[k]=v instanceof Date?toISO(v):String(v??"").trim()});
+    if(o.due)o.due=toISO(o.due)||o.due;if(o.doneDate)o.doneDate=toISO(o.doneDate)||o.doneDate;o.files=o.files?o.files.split(/[;\n]/).map(s=>s.trim()).filter(Boolean):[];
+    if(!TK_STATUS.includes(o.status))o.status=o.status?o.status:"To do";if(!o.type)o.type="Task";return o}).filter(o=>o.id&&o.title)}
+function tasksSheet(){const aoa=[TK_COLS.map(c=>c[1])];
+  [...tasks].sort((a,b)=>String(a.id).localeCompare(String(b.id))).forEach(t=>aoa.push(TK_COLS.map(([k])=>{const v=k==="files"?(t.files||[]).join("; "):t[k]||"";
+    const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?new Date(+m[1],+m[2]-1,+m[3]):v})));
+  const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:"yyyy-mm-dd"});ws["!cols"]=[8,40,18,14,12,10,12,40,30,40].map(w=>({wch:w}));
+  ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(1,tasks.length),c:TK_COLS.length-1}})};return ws}
+const tkInWk=d=>!!d&&d>=wkStartISO()&&d<=wkEndISO();
+const tkNextId=()=>"T"+String(tasks.reduce((m,t)=>Math.max(m,parseInt(String(t.id).replace(/\D/g,""),10)||0),0)+1).padStart(3,"0");
+const tkUrl=s=>/^https?:\/\//i.test(String(s||"").trim());
+async function tkFilesDir(){return dirH.getDirectoryHandle("task_files",{create:true})}
+async function tkOpenFile(name){try{const d=await tkFilesDir();const f=await (await d.getFileHandle(name)).getFile();const url=URL.createObjectURL(f);const a=document.createElement("a");a.href=url;a.download=name.replace(/^T\d+_/,"");document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}catch(e){toast("Couldn't open "+name+" – is it still in the task_files folder?")}}
+function tkItem(t){const od=t.status!=="Done"&&t.due&&t.due<todayISO();
+  return `<div class="tk${t.status==="Done"?" done":""}" data-t="${esc(t.id)}">
+    <button class="tkchk" data-chk="${esc(t.id)}" aria-label="${t.status==="Done"?"Mark not done":"Mark done"}">${t.status==="Done"?"✓":""}</button>
+    <div class="tkb"><div class="tkt">${esc(t.title)}</div>
+      <div class="tkm"><span class="tag ${t.type==="Task"?"MI":"MA"}">${t.type==="Task"?"Task":"Document"}</span>
+        ${t.status==="Waiting"?'<span class="tkw">Waiting</span>':""}
+        ${t.status==="Done"?`<span>Done ${t.doneDate?md(t.doneDate):""}</span>`:t.due?`<span class="${od?"tkod":""}">Due ${md(t.due)}${od?" · overdue":""}</span>`:""}
+        ${t.issue?`<span>Issue ${esc(t.issue)}</span>`:""}
+        ${(t.files||[]).length?`<span>📎 ${t.files.length}</span>`:""}</div>
+      ${t.location?`<div class="tkl">📁 ${tkUrl(t.location)?`<a href="${esc(t.location)}" target="_blank" rel="noopener">${esc(t.location)}</a>`:esc(t.location)}</div>`:""}
+    </div></div>`}
+function renderTasks(){const el=$("vTasks"),q=$("q").value.trim().toLowerCase();
+  const L=tasks.filter(t=>!q||[t.title,t.issue,t.location,t.note,t.type].join(" ").toLowerCase().includes(q));
+  const follow=L.filter(t=>t.status!=="Done").sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")),doneWk=L.filter(t=>t.status==="Done"&&tkInWk(t.doneDate)).sort((a,b)=>String(b.doneDate).localeCompare(String(a.doneDate))),
+    old=L.filter(t=>t.status==="Done"&&!tkInWk(t.doneDate)).sort((a,b)=>String(b.doneDate).localeCompare(String(a.doneDate)));
+  el.innerHTML=`<div class="tkadd"><input id="tkT" placeholder="Add a task or a document to follow up, e.g. Ask DSBJ for 8D report"><select id="tkTy">${TK_TYPES.map(x=>`<option>${x}</option>`).join("")}</select>
+      <input id="tkD" type="date" title="Due date"><button class="btn primary" id="tkAdd">Add</button><button class="btn" id="tkCopy" title="Copy this week's done + follow-up list">Copy this week</button></div>
+    <div class="tkgrid"><div class="panel"><h3>To follow up <span class="days">${follow.length}</span></h3>${follow.map(tkItem).join("")||'<p class="days">Nothing to follow up.</p>'}</div>
+      <div class="panel"><h3>Done this week <span class="days">${wkShort(wkStartISO())} – ${wkShort(wkEndISO())} · ${doneWk.length}</span></h3>${doneWk.map(tkItem).join("")||'<p class="days">Nothing marked done this week yet.</p>'}</div></div>
+    ${old.length?`<details class="panel tkold"><summary>Done earlier (${old.length})</summary>${old.map(tkItem).join("")}</details>`:""}`;
+  const add=async()=>{const title=$("tkT").value.trim();if(!title){$("tkT").focus();return}const t={id:"",title,type:$("tkTy").value,issue:"",due:$("tkD").value,status:"To do",doneDate:"",location:"",files:[],note:""};
+    const ok=await commit(()=>{t.id=tkNextId();tasks.push(t)});toast(ok?"Task added":"Added here, not saved to Excel yet");render()};
+  $("tkAdd").onclick=add;$("tkT").onkeydown=e=>{if(e.key==="Enter")add()};
+  $("tkCopy").onclick=async()=>{const line=t=>`• ${t.title}${t.issue?` (issue ${t.issue})`:""}${t.location?` – ${t.location}`:""}`;
+    const txt=`Done this week (${wkShort(wkStartISO())} – ${wkShort(wkEndISO())}):\n${doneWk.map(line).join("\n")||"• –"}\n\nTo follow up:\n${follow.map(t=>line(t)+(t.due?` – due ${md(t.due)}`:"")+(t.status==="Waiting"?" (waiting)":"")).join("\n")||"• –"}`;
+    try{await navigator.clipboard.writeText(txt)}catch(e){}toast("This week's list copied")};
+  el.querySelectorAll("[data-chk]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.chk;
+    await commit(()=>{const t=tasks.find(x=>x.id===id);if(!t)return;if(t.status==="Done"){t.status="To do";t.doneDate=""}else{t.status="Done";t.doneDate=todayISO()}});render()});
+  el.querySelectorAll(".tk").forEach(d=>d.onclick=e=>{if(e.target.closest("a"))return;tkOpen(d.dataset.t)});
+}
+let tkEdit=null;
+function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.parse(JSON.stringify(t));const T=tkEdit;
+  const opt=(arr,v)=>arr.map(x=>`<option${x===v?" selected":""}>${esc(x)}</option>`).join("");
+  $("tkBody").innerHTML=`<h3 style="margin:0 0 12px;font-size:16px">${esc(T.id)} · Task</h3>
+    <div class="tkform"><div class="f" style="grid-column:1/-1"><label for="tk_title">Task</label><input id="tk_title" value="${esc(T.title)}"></div>
+    <div class="f"><label for="tk_type">Type</label><select id="tk_type">${opt(TK_TYPES,T.type)}</select></div>
+    <div class="f"><label for="tk_status">Status</label><select id="tk_status">${opt(TK_STATUS,T.status)}</select></div>
+    <div class="f"><label for="tk_due">Due date</label><input id="tk_due" type="date" value="${esc(T.due)}"></div>
+    <div class="f"><label for="tk_doneDate">Done date</label><input id="tk_doneDate" type="date" value="${esc(T.doneDate)}"></div>
+    <div class="f" style="grid-column:1/-1"><label for="tk_issue">Related issue (optional)</label><input id="tk_issue" list="tk_issues" value="${esc(T.issue)}" placeholder="e.g. 012"><datalist id="tk_issues">${issues.map(i=>`<option value="${esc(String(i.id).replace(/^VQA-\d{4}-/,""))}">${esc(i.partDesc||"")}</option>`).join("")}</datalist></div>
+    <div class="f" style="grid-column:1/-1"><label for="tk_location">Where the file is saved (folder path or link)</label><input id="tk_location" value="${esc(T.location)}" placeholder="e.g. OneDrive > VQA > 8D > DSBJ, or paste a link"></div>
+    <div class="f" style="grid-column:1/-1"><label>Files</label><div id="tk_files"></div><label class="btn small" for="tk_up" style="align-self:flex-start">Add files…</label><input id="tk_up" type="file" multiple class="hidden"><span class="days">Copied into the "task_files" folder next to your tracker Excel.</span></div>
+    <div class="f" style="grid-column:1/-1"><label for="tk_note">Note</label><textarea id="tk_note">${esc(T.note)}</textarea></div></div>
+    <div class="row" style="margin-top:14px"><button class="btn danger" id="tkDel" style="margin-right:auto">Delete</button><button class="btn" id="tkCancel">Cancel</button><button class="btn primary" id="tkSave">Save</button></div>`;
+  const drawFiles=()=>{$("tk_files").innerHTML=(T.files||[]).map((f,i)=>`<div class="tkf"><button class="lnk" data-open="${i}">${esc(f.replace(/^T\d+_/,""))}</button><button class="x" data-rm="${i}" aria-label="Remove file">×</button></div>`).join("")||'<span class="days">No files yet.</span>';
+    $("tk_files").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>tkOpenFile(T.files[+b.dataset.open]));
+    $("tk_files").querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>{T.files.splice(+b.dataset.rm,1);drawFiles()})};drawFiles();
+  $("tk_up").onchange=async e=>{const fs=[...e.target.files];e.target.value="";try{const d=await tkFilesDir();
+    for(const f of fs){const name=`${T.id}_${f.name}`;const h=await d.getFileHandle(name,{create:true});const w=await h.createWritable();await w.write(f);await w.close();if(!T.files.includes(name))T.files.push(name)}drawFiles()}
+    catch(err){toast("Couldn't save the file – check the folder access")}};
+  $("tk_status").onchange=()=>{if($("tk_status").value==="Done"&&!$("tk_doneDate").value)$("tk_doneDate").value=todayISO()};
+  const close=()=>$("tkDlg").classList.remove("open");$("tkCancel").onclick=close;
+  $("tkSave").onclick=async()=>{["title","type","status","due","doneDate","issue","location","note"].forEach(k=>T[k]=$("tk_"+k).value.trim());if(!T.title){$("tk_title").focus();return}
+    if(T.status==="Done"&&!T.doneDate)T.doneDate=todayISO();if(T.status!=="Done")T.doneDate="";
+    const ok=await commit(()=>{const i=tasks.findIndex(x=>x.id===T.id);if(i>=0)tasks[i]=T;else tasks.push(T)});close();toast(ok?"Task saved":"Saved here, not in Excel yet");render()};
+  $("tkDel").onclick=async()=>{if(!confirmDel(T.title))return;await commit(()=>{tasks=tasks.filter(x=>x.id!==T.id)});close();render()};
+  $("tkDlg").classList.add("open");setTimeout(()=>$("tk_title").focus(),30)}
+function confirmDel(t){return window.confirm(`Delete the task "${t}"? (Files stay in the task_files folder.)`)}
 
 /* ---------- editor ---------- */
 function nextId(){const y=new Date().getFullYear();let n=0;issues.forEach(i=>{const m=String(i.id).match(/^VQA-(\d{4})-(\d+)$/);if(m&&+m[1]===y)n=Math.max(n,+m[2])});return `VQA-${y}-${String(n+1).padStart(3,"0")}`}
@@ -869,6 +956,7 @@ async function readExcel(){
     hd.forEach((h,ci)=>{const f=FIELDS.find(x=>x[1]===String(h).trim());if(!f||!(f[0] in CHOICES))return;const vals=[];
       for(let r=1;r<aoa.length;r++){const v=String(aoa[r][ci]??"").trim();if(!v)break;vals.push(v)}if(vals.length)CHOICES[f[0]]=vals})}
   CHOICES.status=[...new Set(CHOICES.status.filter(v=>v!=="New").map(v=>STATUS_MERGE[v]||v))];   // "New" is no longer used (new issues start as Verifying)
+  tasks=readTasks();
   const rows=XLSX.utils.sheet_to_json(ws,{defval:""});
   return rows.map(r=>{const o={};FIELDS.forEach(([k,label,t])=>{if(t==="calc")return;let v=r[label];if(t==="date")v=toISO(v);else if(t==="number")v=(v===""||v==null)?"":+v;else v=v instanceof Date?toISO(v):String(v??"").trim();o[k]=v});
     if(STATUS_MERGE[o.status])o.status=STATUS_MERGE[o.status];   // old names become "Waiting for supplier" (saved that way next time)
@@ -910,7 +998,8 @@ async function writeExcel(){
       const bh=await b.getFileHandle(f.name.replace(/\.xlsx$/i,"")+"_backup_"+st+".xlsx",{create:true});const w=await bh.createWritable();await w.write(await f.arrayBuffer());await w.close();backedUp=true}catch(e){}}
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,buildSheet([...issues].sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9))),"VQA Issues");   // rows: Critical, then Major, then Minor (same order as before inside each)
-  (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
+  (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues"&&n!=="Tasks").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
+  if(tasks.length||(wbOrig&&wbOrig.Sheets["Tasks"]))XLSX.utils.book_append_sheet(wb,tasksSheet(),"Tasks");
   const buf=XLSX.write(wb,{bookType:"xlsx",type:"array",cellDates:true});
   const w=await fileH.createWritable();await w.write(buf);await w.close();
   loadedMod=(await fileH.getFile()).lastModified;
