@@ -194,7 +194,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .wrgrid select{border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card);color:var(--ink)}
 
 .atl .wk{display:inline-block;font-size:11.5px;font-weight:600;color:var(--mute);margin-top:1px}
-.atl .wk.up{color:#b42318}.atl .wk.dn{color:#127a12}
+.atl .wk.up{color:#b42318}.atl .wklink{text-decoration:underline;text-underline-offset:2px;cursor:pointer;border-radius:5px;padding:0 4px;margin-left:-4px}.atl .wklink:hover{background:rgba(180,35,24,.08)}.atl .wklink.on{background:#b42318;color:#fff;text-decoration:none}.atl .wk.dn{color:#127a12}
 
 .prow{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(0,2fr) 64px 72px 92px;gap:12px;align-items:center;width:100%;background:none;border:0;border-bottom:1px solid var(--line);padding:8px 2px;text-align:left;font-size:13.5px;color:var(--ink)}
 button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
@@ -572,7 +572,7 @@ const lsSet=(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}};
 let jumpClosed=false, projF="";   // projF: project picked on the dashboard ("(No project)" = blank project)   // after "Show closed": slide the board to the Closed column
 let view=ls("vqaView","board"), groupBy="none", custF="", sevF=new Set(), showClosed=false, tSort={k:"days",dir:-1};
 const collapsed=new Set();
-const withClosed=()=>!!showClosed||kpiFilter==="closed";
+const withClosed=()=>!!showClosed||kpiFilter==="closed"||kpiFilter==="new";
 const closedWkOnly=i=>showClosed==="week"&&kpiFilter!=="closed"&&!isOpen(i)&&!(i.closedDate&&i.closedDate>=wkStartISO()&&i.closedDate<=wkEndISO());   // "Closed this week" chip hides older closed cases
 const p2=n=>String(n).padStart(2,"0");
 function lastUpdate(i){
@@ -600,7 +600,8 @@ function filtered(){
   return issues.filter(i=>{
     if(custF&&custOf(i)!==custF)return false;
     if(sevF.size&&!sevF.has(i.severity))return false;
-    if(kpiFilter==="closed"&&!closedThisWeek(i))return false;   // Closed box = closed this week (same number as the Dashboard)
+    if(kpiFilter==="closed"&&!closedThisWeek(i))return false;
+    if(kpiFilter==="new"&&!(i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()))return false;   // "+N new this week": issues found this week, open or closed   // Closed box = closed this week (same number as the Dashboard)
     if(kpiFilter==="open"&&!isOpen(i))return false;
     if(closedWkOnly(i))return false;
     if(projF&&((i.project||"").trim()||"(No project)")!==projF)return false;
@@ -733,7 +734,8 @@ function render(){
            ["Major","Major",sevN("Major"),"#b26a00","MA",sevF.has("Major")],
            ["Minor","Minor",sevN("Minor"),"#5b6370","MI",sevF.has("Minor")],
            ["closed","Closed this week",closedWk,"#27500a","",kpiFilter==="closed"]];
-  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?`<span class="wk${newWk?" up":""}">+${newWk} new ${wkLbl}</span>`:k==="closed"?`<span class="wk">${closedN} closed in total</span>`:"Open issues"}</span></button>`).join("");
+  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?`<span class="wk wklink${newWk?" up":""}${kpiFilter==="new"?" on":""}" role="button" tabindex="0" data-new="1" title="Show the issues found this week">+${newWk} new ${wkLbl}</span>`:k==="closed"?`<span class="wk">${closedN} closed in total</span>`:"Open issues"}</span></button>`).join("");
+  $("att").querySelectorAll("[data-new]").forEach(x=>{const go=e=>{e.stopPropagation();e.preventDefault();kpiFilter=kpiFilter==="new"?"":"new";sevF.clear();render()};x.onclick=go;x.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")go(e)}});
   $("att").querySelectorAll(".at").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
     if(k==="open"){sevF.clear();kpiFilter=""}
     else if(k==="closed"){kpiFilter=kpiFilter==="closed"?"":"closed";sevF.clear()}
