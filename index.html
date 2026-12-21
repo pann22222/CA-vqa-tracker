@@ -32,6 +32,8 @@ h1{font-size:20px;font-weight:600;margin:0}
 @media (prefers-color-scheme: dark){.btn.primary{color:#0d1620}}
 .btn.danger{color:var(--danger)}
 .tkadd{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}.tkadd input,.tkadd select{border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:8px 10px}.tkadd #tkT{flex:1;min-width:240px}
+.tkboard{display:grid;grid-template-columns:repeat(3,minmax(240px,1fr));gap:12px;align-items:start;overflow-x:auto}.tkcol{background:var(--line);border-radius:12px;padding:10px;min-height:160px}.tkcol.over{outline:2px dashed var(--accent)}
+.tkch{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 10px;font-size:14px}.tkch .n{background:var(--card);border-radius:10px;padding:1px 8px;font-size:12px}.tkempty{text-align:center;padding:18px 0}.tk.drag{opacity:.5}
 .tkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;align-items:start}.tkgrid .panel h3,.tkold summary{margin:0 0 10px;font-size:15px}
 .tkold{margin-top:14px}.tkold summary{cursor:pointer;font-weight:600}
 .tk{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--card);cursor:pointer}.tk:hover{border-color:var(--line2)}
@@ -811,12 +813,13 @@ function tkItem(t){const od=t.status!=="Done"&&t.due&&t.due<todayISO();
     </div></div>`}
 function renderTasks(){const el=$("vTasks"),q=$("q").value.trim().toLowerCase();
   const L=tasks.filter(t=>!q||[t.title,t.pic,t.issue,t.location,t.note,t.type].join(" ").toLowerCase().includes(q));
-  const follow=L.filter(t=>t.status!=="Done").sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")),doneWk=L.filter(t=>t.status==="Done"&&tkInWk(t.doneDate)).sort((a,b)=>String(b.doneDate).localeCompare(String(a.doneDate))),
+  const byDue=(a,b)=>(a.due||"9999").localeCompare(b.due||"9999");const todo=L.filter(t=>t.status==="To do"||!TK_STATUS.includes(t.status)).sort(byDue),wait=L.filter(t=>t.status==="Waiting").sort(byDue);
+  const follow=L.filter(t=>t.status!=="Done").sort(byDue),doneWk=L.filter(t=>t.status==="Done"&&tkInWk(t.doneDate)).sort((a,b)=>String(b.doneDate).localeCompare(String(a.doneDate))),
     old=L.filter(t=>t.status==="Done"&&!tkInWk(t.doneDate)).sort((a,b)=>String(b.doneDate).localeCompare(String(a.doneDate)));
   el.innerHTML=`<div class="tkadd"><input id="tkT" placeholder="Add a task or a document to follow up, e.g. Ask DSBJ for 8D report"><select id="tkTy">${TK_TYPES.map(x=>`<option>${x}</option>`).join("")}</select>
       <input id="tkP" placeholder="PIC" list="tk_pics" style="width:130px"><datalist id="tk_pics">${[...new Set(tasks.map(t=>t.pic).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("")}</datalist><input id="tkD" type="date" title="Due date"><button class="btn primary" id="tkAdd">Add</button><button class="btn" id="tkCopy" title="Copy this week's done + follow-up list">Copy this week</button></div>
-    <div class="tkgrid"><div class="panel"><h3>To follow up <span class="days">${follow.length}</span></h3>${follow.map(tkItem).join("")||'<p class="days">Nothing to follow up.</p>'}</div>
-      <div class="panel"><h3>Done this week <span class="days">${wkShort(wkStartISO())} – ${wkShort(wkEndISO())} · ${doneWk.length}</span></h3>${doneWk.map(tkItem).join("")||'<p class="days">Nothing marked done this week yet.</p>'}</div></div>
+    <div class="tkboard">${[["To do","To do",todo],["Waiting","Waiting",wait],["Done",`Done this week <span class="days">${wkShort(wkStartISO())} – ${wkShort(wkEndISO())}</span>`,doneWk]].map(([st,h,arr])=>
+      `<div class="tkcol" data-st="${st}"><div class="tkch"><b>${h}</b><span class="n">${arr.length}</span></div>${arr.map(tkItem).join("")||'<p class="days tkempty">Drop a task here</p>'}</div>`).join("")}</div>
     ${old.length?`<details class="panel tkold"><summary>Done earlier (${old.length})</summary>${old.map(tkItem).join("")}</details>`:""}`;
   const add=async()=>{const title=$("tkT").value.trim();if(!title){$("tkT").focus();return}const t={id:"",title,type:$("tkTy").value,pic:$("tkP").value.trim(),issue:"",due:$("tkD").value,status:"To do",doneDate:"",location:"",files:[],note:""};
     const ok=await commit(()=>{t.id=tkNextId();tasks.push(t)});toast(ok?"Task added":"Added here, not saved to Excel yet");render()};
@@ -826,7 +829,10 @@ function renderTasks(){const el=$("vTasks"),q=$("q").value.trim().toLowerCase();
     try{await navigator.clipboard.writeText(txt)}catch(e){}toast("This week's list copied")};
   el.querySelectorAll("[data-chk]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.chk;
     await commit(()=>{const t=tasks.find(x=>x.id===id);if(!t)return;if(t.status==="Done"){t.status="To do";t.doneDate=""}else{t.status="Done";t.doneDate=todayISO()}});render()});
-  el.querySelectorAll(".tk").forEach(d=>d.onclick=e=>{if(e.target.closest("a"))return;tkOpen(d.dataset.t)});
+  el.querySelectorAll(".tk").forEach(d=>{d.onclick=e=>{if(e.target.closest("a"))return;tkOpen(d.dataset.t)};d.draggable=true;d.ondragstart=e=>{e.dataTransfer.setData("text/plain",d.dataset.t);d.classList.add("drag")};d.ondragend=()=>d.classList.remove("drag")});
+  el.querySelectorAll(".tkcol").forEach(c=>{c.ondragover=e=>{e.preventDefault();c.classList.add("over")};c.ondragleave=()=>c.classList.remove("over");
+    c.ondrop=async e=>{e.preventDefault();c.classList.remove("over");const id=e.dataTransfer.getData("text/plain"),st=c.dataset.st;const t=tasks.find(x=>x.id===id);if(!t||t.status===st)return;
+      await commit(()=>{const x=tasks.find(y=>y.id===id);if(!x)return;x.status=st;x.doneDate=st==="Done"?(x.doneDate||todayISO()):""});render()}});
 }
 let tkEdit=null;
 function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.parse(JSON.stringify(t));const T=tkEdit;
@@ -841,7 +847,7 @@ function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.pa
     <div class="f" style="grid-column:1/-1"><label for="tk_issue">Related issue (optional)</label><input id="tk_issue" list="tk_issues" value="${esc(T.issue)}" placeholder="e.g. 012"><datalist id="tk_issues">${issues.map(i=>`<option value="${esc(String(i.id).replace(/^VQA-\d{4}-/,""))}">${esc(i.partDesc||"")}</option>`).join("")}</datalist></div>
     <div class="f" style="grid-column:1/-1"><label for="tk_location">Where the file is saved (folder path or link)</label><input id="tk_location" value="${esc(T.location)}" placeholder="e.g. OneDrive > VQA > 8D > DSBJ, or paste a link"></div>
     <div class="f" style="grid-column:1/-1"><label>Files</label><div id="tk_files"></div><label class="btn small" for="tk_up" style="align-self:flex-start">Add files…</label><input id="tk_up" type="file" multiple class="hidden"><span class="days">Copied into the "task_files" folder next to your tracker Excel.</span></div>
-    <div class="f" style="grid-column:1/-1"><label for="tk_note">Note</label><textarea id="tk_note">${esc(T.note)}</textarea></div></div>
+    <div class="f" style="grid-column:1/-1"><label for="tk_note">Note</label><textarea id="tk_note" rows="8" style="min-height:180px">${esc(T.note)}</textarea></div></div>
     <div class="row" style="margin-top:14px"><button class="btn danger" id="tkDel" style="margin-right:auto">Delete</button><button class="btn" id="tkCancel">Cancel</button><button class="btn primary" id="tkSave">Save</button></div>`;
   const drawFiles=()=>{$("tk_files").innerHTML=(T.files||[]).map((f,i)=>`<div class="tkf"><button class="lnk" data-open="${i}">${esc(f.replace(/^T\d+_/,""))}</button><button class="x" data-rm="${i}" aria-label="Remove file">×</button></div>`).join("")||'<span class="days">No files yet.</span>';
     $("tk_files").querySelectorAll("[data-open]").forEach(b=>b.onclick=()=>tkOpenFile(T.files[+b.dataset.open]));
