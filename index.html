@@ -741,13 +741,13 @@ function render(){
   issues.forEach(i=>{if(STATUS_MERGE[i.status])i.status=STATUS_MERGE[i.status]});
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
-  const wk0=wkStartISO(),wk1=wkEndISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
+  const wk0=wkStartISO(),wk1=wkEndISO(),wkLbl="this week",inWk=d=>!!d&&d>=wk0&&d<=wk1;const newWk=issues.filter(i=>inWk(i.dateFound)).length,newOpen=issues.filter(i=>inWk(i.dateFound)&&isOpen(i)).length,closedWk=issues.filter(i=>i.status==="Closed"&&inWk(i.closedDate)).length;
   const A=[["open","Open issues",open.length,"#1f4e78","",!sevF.size&&!kpiFilter],
            ["Critical","Critical",sevN("Critical"),"#b42318","CR",sevF.has("Critical")],
            ["Major","Major",sevN("Major"),"#b26a00","MA",sevF.has("Major")],
            ["Minor","Minor",sevN("Minor"),"#5b6370","MI",sevF.has("Minor")],
            ["closed","Closed this week",closedWk,"#27500a","",kpiFilter==="closed"]];
-  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?`<span class="wk wklink${newWk?" up":""}${kpiFilter==="new"?" on":""}" role="button" tabindex="0" data-new="1" title="Show the issues found this week">+${newWk} new ${wkLbl}</span>`:k==="closed"?`<span class="wk">${closedN} closed in total</span>`:"Open issues"}</span></button>`).join("");
+  $("att").innerHTML=A.map(([k,t,n,c,tg,on])=>`<button class="at${on?" active":""}" data-k="${k}"><span class="atn" style="color:${c}">${n}</span><span class="atl"><b>${tg?`<span class="tag ${tg}">${tg}</span> `:""}${t}</b>${k==="open"?`<span class="wk wklink${newWk?" up":""}${kpiFilter==="new"?" on":""}" role="button" tabindex="0" data-new="1" title="Show the issues found this week">${newWk} new ${wkLbl}${newWk?` · ${newOpen} still open`:""}</span>`:k==="closed"?`<span class="wk">${closedN} closed in total</span>`:"Open issues"}</span></button>`).join("");
   $("att").querySelectorAll("[data-new]").forEach(x=>{const go=e=>{e.stopPropagation();e.preventDefault();kpiFilter=kpiFilter==="new"?"":"new";sevF.clear();render()};x.onclick=go;x.onkeydown=e=>{if(e.key==="Enter"||e.key===" ")go(e)}});
   $("att").querySelectorAll(".at").forEach(b=>b.onclick=()=>{const k=b.dataset.k;
     if(k==="open"){sevF.clear();kpiFilter=""}
