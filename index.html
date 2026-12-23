@@ -2114,7 +2114,7 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   // month column: average of this month's weeks (older files + this week); text values (e.g. Y) use this week's
   if(D.month){const M=colLet(SC-2);G.str(sh,M+hdr,D.month.name);const used=new Set();
     for(const [rr,d] of rows){const k=scoreKey(d);if(!k)continue;const cur=G.text(sh,V+rr).trim();if(cur==="")continue;
-      const vals=[...D.month.prev.map(p=>p.vals[k]===undefined||p.vals[k]===""?"0":p.vals[k]),cur];   // a week with a file but an empty cell counts as 0, so it divides by the number of weeksconst nums=vals.map(Number);
+      const vals=[...D.month.prev.map(p=>p.vals[k]===undefined||p.vals[k]===""?"0":p.vals[k]),cur];const nums=vals.map(Number);   // a week with a file but an empty cell counts as 0, so it divides by the number of weeks
       if(nums.every(Number.isFinite)){const avg=nums.reduce((a,b)=>a+b,0)/nums.length;G.num(sh,M+rr,pyRound(avg,6));used.add(k);
         if(k==="lrr"||k==="vlrr"){const wks=[...D.month.prev.map(p=>"WK"+p.w),wk];const pc=x=>pyFixed(x*100,2)+"%";
           done.push(`${site} sheet – ${D.month.name} ${k.toUpperCase()}: (${nums.map((x,i)=>wks[i]+" "+pc(x)).join(" + ")}) ÷ ${nums.length} = ${pc(avg)}`)}}
