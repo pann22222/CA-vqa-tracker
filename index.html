@@ -307,7 +307,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div class="f" style="margin-bottom:12px"><label for="expWeek">Week label</label><input id="expWeek" style="border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card)"></div>
   <div class="f" style="margin-bottom:12px"><label for="expMil">MIL – IQC reject lots this week <span class="days" id="expMilHint"></span></label><input id="expMil" type="number" min="0" placeholder="blank = type it in PowerPoint" style="border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card)"></div>
   <div style="display:grid;gap:6px;margin-bottom:12px;font-size:14px">
-    <label><input type="radio" name="expScope" value="open" checked> All open issues</label>
+    <label><input type="radio" name="expScope" value="open" checked> All issues added this week</label>
     <label><input type="radio" name="expScope" value="filtered"> Only issues shown with current filters</label>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:14px" class="sevpick"><span class="days" style="margin:0">Severity:</span><label><input type="checkbox" name="expSev" value="Critical" checked> <span class="tag CR">CR</span> Critical</label><label><input type="checkbox" name="expSev" value="Major" checked> <span class="tag MA">MA</span> Major</label><label><input type="checkbox" name="expSev" value="Minor" checked> <span class="tag MI">MI</span> Minor</label><label><input type="checkbox" name="expSev" value="" checked> Not set</label></div>
     <label style="margin-top:4px"><input type="checkbox" id="expDetail" checked> Add a detail slide for each issue added this week (not Minor)</label>
@@ -352,7 +352,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
     <label style="grid-column:span 3">Main NG lot reason <span class="days">(for the GVQA LRR summary)</span><input id="wrNgReason" type="text" value="cosmetic"></label>
   </div>
-  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (all open issues) after the 4 slides</label>
+  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (issues added this week) after the 4 slides</label>
   <p class="err" id="wrErr" style="margin:0 0 10px"></p>
   <div class="row"><button class="btn" id="wrClose">Close</button><button class="btn" id="wrGoX">Fill GVQA Excel</button><button class="btn primary" id="wrGo">Make PowerPoint</button></div>
   <div id="wrOut" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
@@ -1114,6 +1114,7 @@ function issueKpis(mil){const c=issues.filter(closedThisWeek).length,nw=issues.f
   const k={"Total issues":m===null?"":m+v,"MIL":m===null?"":m,"VLRR":v,"Open":o,"Closed":m===null?"":m+c};Object.defineProperty(k,"closedWk",{value:c});Object.defineProperty(k,"newWk",{value:nw});return k}
 function buildDeck(PG,list,opts,assets){const pres=new PG();pres.layout="LAYOUT_16x9";pres.title="CA issue report "+opts.week;addIssueSlides(pres,list,opts,assets);return pres}
 function addIssueSlides(pres,list,opts,assets){
+  list=list.filter(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO());   // summary table and detail slides: only issues added this week
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",RED="A32D2D",F="Calibri";
   const ACT={Us:["DCE8F7","0C447C"],Supplier:["FDEBD9","8A3415"],Customer:["ECE9FC","3C3489"],"":["E4F1D6","27500A"]};
   const tb=(s,t,o)=>s.addText(t,Object.assign({fontFace:F,margin:0,isTextBox:true},o));
@@ -1212,8 +1213,8 @@ $("expGo").onclick=async()=>{
   const week=$("expWeek").value.trim();if(!week){$("expErr").textContent="Enter a week label, for example WK47.";return}
   try{localStorage.setItem("vqaWeek2",JSON.stringify({label:week,iso:isoWeek()}))}catch(e){}
   const scope=document.querySelector('input[name="expScope"]:checked').value;
-  const list=bySev((scope==="open"?issues.filter(isOpen):filtered()),"expSev").sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-  if(!list.length){$("expErr").textContent="No issues match. Tick at least one severity, or change the scope.";return}
+  const list=bySev((scope==="open"?issues.slice():filtered()),"expSev").sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+  if(!list.some(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO())){$("expErr").textContent=`No issues added this week (${wkShort(wkStartISO())} – ${wkShort(wkEndISO())}) match. Tick at least one severity, or change the scope.`;return}
   $("expGo").disabled=true;$("expGo").textContent="Exporting…";
   const ok=await exportDeck(list,{week,summary:true,detail:$("expDetail").checked,saveCopy:$("expSave").checked,kpi:issueKpis($("expMil").value.trim())});
   $("expGo").disabled=false;$("expGo").textContent="Export";if(ok)$("expDlg").classList.remove("open");
@@ -2237,7 +2238,7 @@ async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Exc
     const jsWeek=jsIn||(wks.length?(upTo.length?Math.max(...upTo):Math.max(...wks)):week);   // newest JS file up to the report week
     const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const prev=wrPrevWeek(wks,jsWeek);if(prev!==null)pick.push(newest(byW[prev]))}
     const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
-    let issueList=null,issueAssets=null;if(mode==="ppt"&&$("wrIssues").checked){issueList=issues.filter(isOpen).sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
+    let issueList=null,issueAssets=null;if(mode==="ppt"&&$("wrIssues").checked){issueList=issues.slice().sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
       showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,ngReason:$("wrNgReason").value,issueList,issueAssets,today:new Date()});
     let name="";if(mode==="ppt"){const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
