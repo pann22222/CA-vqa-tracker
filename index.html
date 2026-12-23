@@ -2074,9 +2074,9 @@ async function gvqaOpen(buf){
       return z.generateAsync({type:"arraybuffer",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}};
   return G;
 }
-// one line per issue added this week, like "• 003 Display door (AP1MW121677 · DSBJ · Major) – Surface coating damage…; Waiting for rework"
+// one line per open issue of this week, like "• 003 Display door (AP1MW121677 · DSBJ · Major) – Surface coating damage…; Waiting for rework"
 function gvqaIssueLines(list){
-  return list.filter(inWeekSet).sort(   // this week's issues: found or closed this week (any severity)
+  return list.filter(i=>inWeekSet(i)&&isOpen(i)).sort(   // this week's issues that are still open (any severity)
     (a,b)=>String(a.id).localeCompare(String(b.id))).map(i=>{
     const d=String(i.description||"").replace(/\s+/g," ").trim();const first=(d.match(/^.*?[.;](?=\s|$)/)||[d])[0].replace(/[.;]$/,"");
     const meta=[i.partNo,i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.severity].filter(Boolean).join(" · ");
