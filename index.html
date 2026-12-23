@@ -1173,12 +1173,18 @@ function addIssueSlides(pres,list,opts,assets){
     // issue
     const meta=[i.dateFound?"Found "+i.dateFound:"",i.foundAt?"Source: "+i.foundAt:"",(i.qtyInspected!==""&&i.qtyDefective!==""&&i.qtyInspected!=null)?`Defect ${i.qtyDefective}/${i.qtyInspected}`:(i.qtyDefective?`Defective ${i.qtyDefective} pcs`:""),i.qtyHold?`On hold ${(+i.qtyHold).toLocaleString()} pcs`:"",(i.waiver==="Requested"||i.waiver==="Approved"||i.waiver==="Rejected")?"Waiver "+i.waiver.toLowerCase():""].filter(Boolean).join("  |  ");
     s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:1.62,w:5.55,h:1.2,fill:{color:BOX},line:{color:BOX}});
-    tb(s,[{text:"Issue",options:{bold:true,color:ORANGE,fontSize:12,breakLine:true}},{text:trunc(i.description,220)||"—",options:{color:INK,fontSize:10.5,breakLine:!!meta}},...(meta?[{text:meta,options:{color:SUB,fontSize:9.5}}]:[])],{x:0.55,y:1.66,w:5.3,h:1.12,valign:"top",paraSpaceAfter:3});
+    // text that doesn't fit gets a smaller font (only on this slide): estimate lines at each size, keep the biggest that fits
+    const fitFs=(paras,availH,sizes)=>{for(const fs of sizes){const cpl=86*10.5/fs;const lines=paras.reduce((a,t)=>a+Math.max(1,Math.ceil(t.length/cpl)),0);if(lines*fs*1.22/72+paras.length*4/72<=availH)return fs}return null};
+    const desc=trunc(i.description,600)||"—",dFs=fitFs([desc],meta?0.78:0.94,[10.5,10,9.5,9,8.5,8,7.5])||7.5;
+    tb(s,[{text:"Issue",options:{bold:true,color:ORANGE,fontSize:12,breakLine:true}},{text:dFs===7.5?trunc(desc,420):desc,options:{color:INK,fontSize:dFs,breakLine:!!meta}},...(meta?[{text:meta,options:{color:SUB,fontSize:Math.min(9.5,dFs)}}]:[])],{x:0.55,y:1.66,w:5.3,h:1.12,valign:"top",paraSpaceAfter:3});
     // status (timeline) in the left box
     s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:2.92,w:5.55,h:2.35,fill:{color:BOX},line:{color:BOX}});
-    const st=[];let used=0;for(const [dt,t] of statusLines(i,12)){const tt=trunc(t,250);const n=Math.ceil((dt.length+2+tt.length)/86);if(used+n>10)break;used+=n;st.push([dt,tt])}st.reverse();
+    // all updates in full; the font gets smaller until they fit (down to 7 pt), only then the oldest are left out
+    let st=statusLines(i,12).map(([dt,t])=>[dt,trunc(t,700)]),sFs=null;
+    while(st.length){sFs=fitFs(st.map(([dt,t])=>dt+"  "+t),2.0,[10.5,10,9.5,9,8.5,8,7.5,7]);if(sFs)break;st=st.slice(0,-1)}
+    sFs=sFs||10.5;st=st.slice().reverse();
     tb(s,[{text:"Status",options:{bold:true,color:NAVY,fontSize:12,breakLine:true}},
-      ...(st.length?st.flatMap(([dt,t],n)=>[{text:dt?dt+"  ":"",options:{bold:true,color:NAVY,fontSize:10.5}},{text:t,options:{color:INK,fontSize:10.5,breakLine:n<st.length-1}}]):[{text:"No updates yet",options:{color:SUB,fontSize:10.5}}])],
+      ...(st.length?st.flatMap(([dt,t],n)=>[{text:dt?dt+"  ":"",options:{bold:true,color:NAVY,fontSize:sFs}},{text:t,options:{color:INK,fontSize:sFs,breakLine:n<st.length-1}}]):[{text:"No updates yet",options:{color:SUB,fontSize:10.5}}])],
       {x:0.55,y:2.96,w:5.3,h:2.27,valign:"top",paraSpaceAfter:4});
     // photos: whole right side
     s.addShape(pres.shapes.RECTANGLE,{x:6.15,y:1.62,w:3.45,h:3.65,fill:{color:BOX},line:{color:BOX}});
