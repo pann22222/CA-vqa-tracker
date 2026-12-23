@@ -310,7 +310,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <label><input type="radio" name="expScope" value="open" checked> All issues added this week</label>
     <label><input type="radio" name="expScope" value="filtered"> Only issues shown with current filters</label>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:14px" class="sevpick"><span class="days" style="margin:0">Severity:</span><label><input type="checkbox" name="expSev" value="Critical" checked> <span class="tag CR">CR</span> Critical</label><label><input type="checkbox" name="expSev" value="Major" checked> <span class="tag MA">MA</span> Major</label><label><input type="checkbox" name="expSev" value="Minor" checked> <span class="tag MI">MI</span> Minor</label><label><input type="checkbox" name="expSev" value="" checked> Not set</label></div>
-    <label style="margin-top:4px"><input type="checkbox" id="expDetail" checked> Add a detail slide for each issue added this week (not Minor)</label>
+    <label style="margin-top:4px"><input type="checkbox" id="expDetail" checked> Add a detail slide for each open issue added this week</label>
   </div>
   <label style="display:block;font-size:14px;margin-bottom:10px"><input type="checkbox" id="expSave"> Also save a copy in the tracker's "reports" folder</label>
   <p class="days" style="margin:0 0 12px">The PowerPoint downloads to your computer (usually the Downloads folder). Add a file named logo.png to your tracker folder to show your logo.</p>
@@ -1152,14 +1152,17 @@ function addIssueSlides(pres,list,opts,assets){
   }
 
   /* detail */
-  if(opts.detail)for(const i of list){
-    if(i.severity==="Minor")continue;   // Minor issues: summary table only, no detail slide
-    if(!(i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()))continue;   // detail slides only for issues added this week
+  // detail slides: every open issue added this week (Minor too); if none of this week's issues is open, the closed ones, marked CLOSED
+  const dOpen=list.filter(isOpen),dList=dOpen.length?dOpen:list;
+  if(opts.detail)for(const i of dList){
     const s=pres.addSlide();header(s,`${i.id} | ${opts.week} material issue tracking`);
     const num=String(i.id).replace(/^VQA-\d{4}-/,"");
     s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:0.76,w:0.62,h:0.36,fill:{color:NAVY},line:{color:NAVY}});
     tb(s,num,{x:0.4,y:0.76,w:0.62,h:0.36,fontSize:14,bold:true,color:"FFFFFF",align:"center",valign:"middle"});
-    tb(s,trunc(i.partDesc||"Issue",40)+(i.defectType?": "+i.defectType.toLowerCase():""),{x:1.14,y:0.76,w:6.7,h:0.36,fontSize:16,bold:true,color:NAVY,valign:"middle"});
+    const cl=!isOpen(i);
+    tb(s,trunc(i.partDesc||"Issue",cl?34:40)+(i.defectType?": "+i.defectType.toLowerCase():""),{x:1.14,y:0.76,w:cl?5.4:6.7,h:0.36,fontSize:16,bold:true,color:NAVY,valign:"middle"});
+    if(cl){s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:6.75,y:0.76,w:1.1,h:0.36,rectRadius:0.06,fill:{color:"27500A"},line:{color:"27500A"}});
+      tb(s,"CLOSED",{x:6.75,y:0.76,w:1.1,h:0.36,fontSize:12,bold:true,color:"FFFFFF",align:"center",valign:"middle"})}
     const d=daysOpen(i),late=isOpen(i)&&((i.nextDue&&i.nextDue<today)||overdue(i));
     const info=[["Customer",i.customer],["Vendor",i.supplier],["P/N",[i.partNo,i.custPartNo].filter(Boolean).join(" / ")],["Model",i.project]];
     tb(s,info.flatMap(([k,v],n)=>[{text:k+" ",options:{color:SUB}},{text:(v||"–")+(n<info.length-1?"     ":""),options:{bold:true,color:INK}}]),{x:0.4,y:1.2,w:9.2,h:0.26,fontSize:10,valign:"middle",fit:"shrink"});
