@@ -2065,12 +2065,14 @@ async function gvqaOpen(buf){
       return z.generateAsync({type:"arraybuffer",compression:"DEFLATE",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"})}};
   return G;
 }
-// one line per open Critical / Major issue, like "• 003 Display door (AP1MW121677 · DSBJ · Major) – Surface coating damage…; Waiting for rework"
+// one line per issue added this week, like "• 003 Display door (AP1MW121677 · DSBJ · Major) – Surface coating damage…; Waiting for rework"
 function gvqaIssueLines(list){
-  return list.filter(i=>isOpen(i)&&(i.severity==="Critical"||i.severity==="Major")).sort((a,b)=>String(a.id).localeCompare(String(b.id))).map(i=>{
+  return list.filter(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).sort(   // issues added this week (any severity, open or closed)
+    (a,b)=>String(a.id).localeCompare(String(b.id))).map(i=>{
     const d=String(i.description||"").replace(/\s+/g," ").trim();const first=(d.match(/^.*?[.;](?=\s|$)/)||[d])[0].replace(/[.;]$/,"");
     const meta=[i.partNo,i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.severity].filter(Boolean).join(" · ");
-    return `• ${String(i.id).replace(/^VQA-\d{4}-/,"")} ${trunc(i.partDesc||"",40)}${meta?` (${meta})`:""} – ${trunc(first,120)}; ${i.status||""}`})}
+    const head=[String(i.id).replace(/^VQA-\d{4}-/,""),trunc(i.partDesc||"",40)].filter(Boolean).join(" ");
+    return `• ${head}${meta?` (${meta})`:""}${first?` – ${trunc(first,120)}`:""}${i.status?`; ${i.status}`:""}`})}
 // Month column on the score sheet = average of this month's weekly values, from the first report week of the month up to this week.
 // A week belongs to the month its Thursday falls in (ISO weeks).
 function isoThu(year,w){const j4=new Date(year,0,4);const mon=new Date(j4);mon.setDate(j4.getDate()-((j4.getDay()+6)%7)+(w-1)*7);const t=new Date(mon);t.setDate(mon.getDate()+3);return t}
