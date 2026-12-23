@@ -2164,7 +2164,7 @@ async function gvqaFill(buf,D){
   /* NPI+MP: the row whose BG/BU cell is the site */
   let sh=await G.sheet("NPI+MP");
   if(sh){const hit=G.find(sh,(t,r)=>t===site&&r.startsWith("D"))[0];retitle(sh,"C1");
-    if(hit){const n=refSplit(hit)[1];G.str(sh,"C"+n,wk);G.str(sh,"E"+n,D.npiStatus);G.str(sh,"F"+n,D.mpStatus);G.str(sh,"G"+n,D.summary);done.push(`NPI+MP (${site} row): ${D.npiStatus} / ${D.mpStatus} + summary`)}else miss.push(`NPI+MP: no "${site}" row in column D`)}else miss.push('No "NPI+MP" sheet');
+    if(hit){const n=refSplit(hit)[1];G.str(sh,"C"+n,wk);G.str(sh,"E"+n,"Green");G.str(sh,"F"+n,"Green");G.str(sh,"G"+n,D.summary);done.push(`NPI+MP (${site} row): Green / Green (default – change by hand if needed) + summary`)}else miss.push(`NPI+MP: no "${site}" row in column D`)}else miss.push('No "NPI+MP" sheet');
   /* MIL Sum.: VLRR, MIL, (Total = formula), Closed, On going, issue list */
   sh=await G.sheet("MIL Sum.");
   if(sh){const hit=G.find(sh,(t,r)=>t===site&&r.startsWith("B"))[0];retitle(sh,"C1");
