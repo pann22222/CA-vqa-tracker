@@ -307,7 +307,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div class="f" style="margin-bottom:12px"><label for="expWeek">Week label</label><input id="expWeek" style="border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card)"></div>
   <div class="f" style="margin-bottom:12px"><label for="expMil">MIL – IQC reject lots this week <span class="days" id="expMilHint"></span></label><input id="expMil" type="number" min="0" placeholder="blank = type it in PowerPoint" style="border:1px solid var(--line2);border-radius:7px;padding:7px 9px;background:var(--card)"></div>
   <div style="display:grid;gap:6px;margin-bottom:12px;font-size:14px">
-    <label><input type="radio" name="expScope" value="open" checked> All issues added this week</label>
+    <label><input type="radio" name="expScope" value="open" checked> All issues found or closed this week</label>
     <label><input type="radio" name="expScope" value="filtered"> Only issues shown with current filters</label>
     <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:center;font-size:14px" class="sevpick"><span class="days" style="margin:0">Severity:</span><label><input type="checkbox" name="expSev" value="Critical" checked> <span class="tag CR">CR</span> Critical</label><label><input type="checkbox" name="expSev" value="Major" checked> <span class="tag MA">MA</span> Major</label><label><input type="checkbox" name="expSev" value="Minor" checked> <span class="tag MI">MI</span> Minor</label><label><input type="checkbox" name="expSev" value="" checked> Not set</label></div>
     <label style="margin-top:4px"><input type="checkbox" id="expDetail" checked> Add a detail slide for each open issue added this week</label>
@@ -352,7 +352,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
     <label style="grid-column:span 3">Main NG lot reason <span class="days">(for the GVQA LRR summary)</span><input id="wrNgReason" type="text" value="cosmetic"></label>
   </div>
-  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (issues added this week) after the 4 slides</label>
+  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (issues found or closed this week) after the 4 slides</label>
   <p class="err" id="wrErr" style="margin:0 0 10px"></p>
   <div class="row"><button class="btn" id="wrClose">Close</button><button class="btn" id="wrGoX">Fill GVQA Excel</button><button class="btn primary" id="wrGo">Make PowerPoint</button></div>
   <div id="wrOut" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
@@ -1108,13 +1108,16 @@ function splitRC(t){t=String(t||"").trim();if(!t)return ["",""];
 function statusLines(i,n){return String(i.timeline||"").split("\n").map(s=>s.trim()).filter(Boolean).slice(-n).reverse().map(l=>{const m=l.match(/^(\S*\d\S*)\s+(.*)$/);return m?[m[1],m[2]]:["",l]})}
 function isoWeek(d=new Date()){const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));const day=t.getUTCDay()||7;t.setUTCDate(t.getUTCDate()+4-day);const y=new Date(Date.UTC(t.getUTCFullYear(),0,1));return Math.ceil(((t-y)/864e5+1)/7)}
 
-// Summary-slide numbers: MIL = IQC reject lots of the week (all IQC projects); VLRR = issues new this week + issues closed this week;
-// Open = VLRR - closed this week (= new this week); Closed = MIL + closed this week; Total issues = MIL + VLRR. Without MIL, MIL / Closed / Total stay blank.
-function issueKpis(mil){const c=issues.filter(closedThisWeek).length,nw=issues.filter(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).length,v=nw+c,o=v-c,m=(mil===""||mil==null||!Number.isFinite(+mil))?null:+mil;
+// This week's issues, each counted once: found this week, or closed this week
+const isNewWk=i=>!!i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO();
+const inWeekSet=i=>isNewWk(i)||closedThisWeek(i);
+// Summary-slide numbers: VLRR = this week's issues (new or closed this week, once each); Open = those still open;
+// Closed = MIL + those closed; Total issues = MIL + VLRR; MIL = IQC reject lots. Without MIL, MIL / Closed / Total stay blank.
+function issueKpis(mil){const W=issues.filter(inWeekSet),v=W.length,o=W.filter(isOpen).length,c=v-o,nw=W.filter(isNewWk).length,m=(mil===""||mil==null||!Number.isFinite(+mil))?null:+mil;
   const k={"Total issues":m===null?"":m+v,"MIL":m===null?"":m,"VLRR":v,"Open":o,"Closed":m===null?"":m+c};Object.defineProperty(k,"closedWk",{value:c});Object.defineProperty(k,"newWk",{value:nw});return k}
 function buildDeck(PG,list,opts,assets){const pres=new PG();pres.layout="LAYOUT_16x9";pres.title="CA issue report "+opts.week;addIssueSlides(pres,list,opts,assets);return pres}
 function addIssueSlides(pres,list,opts,assets){
-  list=list.filter(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO());   // summary table and detail slides: only issues added this week
+  list=list.filter(inWeekSet);   // summary table and detail slides: this week's issues (found or closed this week)
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",RED="A32D2D",F="Calibri";
   const ACT={Us:["DCE8F7","0C447C"],Supplier:["FDEBD9","8A3415"],Customer:["ECE9FC","3C3489"],"":["E4F1D6","27500A"]};
   const tb=(s,t,o)=>s.addText(t,Object.assign({fontFace:F,margin:0,isTextBox:true},o));
@@ -1217,7 +1220,7 @@ $("expGo").onclick=async()=>{
   try{localStorage.setItem("vqaWeek2",JSON.stringify({label:week,iso:isoWeek()}))}catch(e){}
   const scope=document.querySelector('input[name="expScope"]:checked').value;
   const list=bySev((scope==="open"?issues.slice():filtered()),"expSev").sort((a,b)=>String(a.id).localeCompare(String(b.id)));
-  if(!list.some(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO())){$("expErr").textContent=`No issues added this week (${wkShort(wkStartISO())} – ${wkShort(wkEndISO())}) match. Tick at least one severity, or change the scope.`;return}
+  if(!list.some(inWeekSet)){$("expErr").textContent=`No issues found or closed this week (${wkShort(wkStartISO())} – ${wkShort(wkEndISO())}) match. Tick at least one severity, or change the scope.`;return}
   $("expGo").disabled=true;$("expGo").textContent="Exporting…";
   const ok=await exportDeck(list,{week,summary:true,detail:$("expDetail").checked,saveCopy:$("expSave").checked,kpi:issueKpis($("expMil").value.trim())});
   $("expGo").disabled=false;$("expGo").textContent="Export";if(ok)$("expDlg").classList.remove("open");
@@ -2067,7 +2070,7 @@ async function gvqaOpen(buf){
 }
 // one line per issue added this week, like "• 003 Display door (AP1MW121677 · DSBJ · Major) – Surface coating damage…; Waiting for rework"
 function gvqaIssueLines(list){
-  return list.filter(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).sort(   // issues added this week (any severity, open or closed)
+  return list.filter(inWeekSet).sort(   // this week's issues: found or closed this week (any severity)
     (a,b)=>String(a.id).localeCompare(String(b.id))).map(i=>{
     const d=String(i.description||"").replace(/\s+/g," ").trim();const first=(d.match(/^.*?[.;](?=\s|$)/)||[d])[0].replace(/[.;]$/,"");
     const meta=[i.partNo,i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.severity].filter(Boolean).join(" · ");
@@ -2107,7 +2110,7 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   else if(row(/Incoming Reject|\(LRR\)/i))miss.push(`${site} sheet: LRR row not filled (no IQC LRR)`);
   // 4. VLRR: the Line VLRR (%) you type in the weekly window + tracker line issues
   if(r=row(/VLRR/i)){const v=D.vlrr,e=exp(r),k=D.kpi;const sc=v===null?null:v<=0.5?e:v<=0.6?Math.max(0,e-5):v<=0.7?Math.max(0,e-10):0;
-    const issuesTxt=`${plural(k.VLRR,"line issue")} this week (${k.newWk} new, ${k.closedWk} closed)`;
+    const issuesTxt=`${plural(k.VLRR,"line issue")} this week (${k.Open} open, ${k.closedWk} closed)`;
     put(r,v===null?undefined:pyRound(v/100,6),sc,v===null?`${issuesTxt}.`:`VLRR ${fmtG(v)}% ${v<=0.5?"within":"over"} target (≤0.5%); ${issuesTxt}.`,"VLRR")}
   // 5. FMR/FMA: number you type (counted only when the line has to stop); score from it
   if(r=row(/FMR|FMA/i)){const n=val(r)||0,e=exp(r);put(r,undefined,n===0?e:n===1?Math.max(0,e-5):n===2?Math.max(0,e-10):0,
@@ -2132,7 +2135,7 @@ function gvqaScoreRows(G,sh,SC,hdr,D,wk,site){
   const res=G.find(sh,(t,rf)=>/^Grade$/i.test(t))[0];if(res){const gr=refSplit(res)[1],gc=colLet(SC-2);const g=tot>=90?"A":tot>=80?"B":tot>=70?"C":"D";G.str(sh,gc+gr,g);done.push(`${site} sheet – total score ${tot}, grade ${g}`)}
   return {done,miss};
 }
-// NPI readiness sheet: per model, Total = new this week + closed this week + IQC reject lots (same as VLRR + MIL); Done = closed this week + reject lots.
+// NPI readiness sheet: per model, Total = this week's issues (found or closed this week, once each) + IQC reject lots (= VLRR + MIL); Done = the closed ones + reject lots.
 // An issue goes to the row whose Model matches its Project / Model; if none, to the first model row of its customer's account (e.g. ChargePoint -> MilkyWay, Omnion -> its one model).
 async function gvqaNpiReadiness(G,D,site,done,miss){
   const sh=await G.sheet("NPI readi.");if(!sh){miss.push('No "NPI readi." sheet');return}
@@ -2150,14 +2153,13 @@ async function gvqaNpiReadiness(G,D,site,done,miss){
   const acctHit=c=>{const k=norm(c);if(!k)return null;return rows.find(r=>{const a=norm(r.acct);return a.length>=3&&(k.includes(a)||a.includes(k)||(a==="chargepoint"&&/chp/.test(k)))})||null};
   const lost=[];
   const w0=wkStartISO(),w1=wkEndISO();
-  // same rule as VLRR on the slides: each issue new this week adds 1 to Total; each issue closed this week adds 1 to Total and 1 to Done
-  for(const i of (D.allIssues||[])){const isNew=!!i.dateFound&&i.dateFound>=w0&&i.dateFound<=w1,isCl=closedThisWeek(i);if(!isNew&&!isCl)continue;
-    const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^VQA-\d{4}-/,""));continue}if(isNew)r.t++;if(isCl){r.t++;r.d++}}
+  for(const i of (D.allIssues||[]).filter(inWeekSet)){   // each of this week's issues once: Total +1, Done +1 if closed
+    const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^VQA-\d{4}-/,""));continue}r.t++;if(!isOpen(i))r.d++}
   // + IQC reject lots of the week, per IQC project (counted as done, like MIL on the slides)
   const lotTxt=[];for(const [pn,n] of Object.entries(D.rejBy||{})){if(!n)continue;const r=modelHit(pn)||acctHit(pn);if(!r){miss.push(`NPI readi.: no row for IQC project ${pn} (${n} reject lots)`);continue}r.t+=n;r.d+=n;lotTxt.push(`${pn} ${n} → ${r.model||r.acct}`)}
   for(const r of rows){G.num(sh,P+r.n,r.t);G.num(sh,Q+r.n,r.d);G.num(sh,R+r.n,r.t?pyRound(r.d/r.t,4):0)}
   if(lotTxt.length)done.push("NPI readi.: reject lots added "+lotTxt.join(", "));
-  done.push(`NPI readi.: total ${rows.reduce((a,r)=>a+r.t,0)} (new + closed this week + reject lots), done/total per model: `+(rows.filter(r=>r.t).map(r=>`${r.model||r.acct} ${r.d}/${r.t}`).join(", ")||"none"));
+  done.push(`NPI readi.: total ${rows.reduce((a,r)=>a+r.t,0)} (this week's issues + reject lots), done/total per model: `+(rows.filter(r=>r.t).map(r=>`${r.model||r.acct} ${r.d}/${r.t}`).join(", ")||"none"));
   if(lost.length)miss.push(`NPI readi.: no model row for issue ${lost.join(", ")} (set its Project / Model or Customer)`)
 }
 async function gvqaFill(buf,D){
