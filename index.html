@@ -31,6 +31,9 @@ h1{font-size:20px;font-weight:600;margin:0}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){.btn.primary{color:#0d1620}}
 .btn.danger{color:var(--danger)}
+.menu{position:relative}.menu>summary{list-style:none;cursor:pointer}.menu>summary::-webkit-details-marker{display:none}
+.mlist{position:absolute;top:calc(100% + 6px);left:0;z-index:9;background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:6px;min-width:220px;display:flex;flex-direction:column}
+.mlist.right{left:auto;right:0}.mlist button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px;color:var(--ink);display:flex;flex-direction:column}.mlist button:hover{background:var(--bg)}.mlist small{font-size:12px;color:var(--sub)}
 .tkadd{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 14px}.tkadd input,.tkadd select{border:1px solid var(--line2);background:var(--card);border-radius:8px;padding:8px 10px}.tkadd #tkT{flex:1;min-width:240px}
 .tkboard{display:grid;grid-template-columns:repeat(3,minmax(240px,1fr));gap:12px;align-items:start;overflow-x:auto}.tkcol{background:var(--line);border-radius:12px;padding:10px;min-height:160px}.tkcol.over{outline:2px dashed var(--accent)}
 .tkch{display:flex;justify-content:space-between;align-items:center;margin:2px 2px 10px;font-size:14px}.tkch .n{background:var(--card);border-radius:10px;padding:1px 8px;font-size:12px}.tkempty{text-align:center;padding:18px 0}.tk.drag{opacity:.5}
@@ -261,11 +264,13 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <div class="actions">
       <button class="btn primary" id="newBtn">+ New issue</button>
       <button class="btn hidden" id="retryBtn" style="color:var(--danger)">Retry save</button>
-      <button class="btn" id="expBtn">Export slides</button>
-      <button class="btn" id="txtBtn">Text summary</button>
-      <button class="btn" id="wrBtn">Weekly report</button>
-      <button class="btn" id="reloadBtn">Reload from Excel</button>
-      <button class="btn" id="changeBtn">Change folder</button>
+      <details class="menu"><summary class="btn">Reports ▾</summary><div class="mlist right" role="menu">
+        <button id="wrBtn" role="menuitem">Weekly report<small>PowerPoint + GVQA Excel</small></button>
+        <button id="expBtn" role="menuitem">Export slides<small>CA issue report</small></button>
+        <button id="txtBtn" role="menuitem">Text summary<small>one sentence per issue</small></button></div></details>
+      <details class="menu"><summary class="btn" aria-label="More actions" title="More">⋯</summary><div class="mlist right" role="menu">
+        <button id="reloadBtn" role="menuitem">Reload from Excel</button>
+        <button id="changeBtn" role="menuitem">Change folder</button></div></details>
     </div>
   </header>
 
@@ -927,6 +932,9 @@ function renderPerf(){const el=$("perf");if(!el)return;
   el.querySelectorAll(".pfrow").forEach(r=>{const go=()=>{const it=issues.find(i=>i.id===r.dataset.id);if(it)openEditor(it)};r.onclick=go;r.onkeydown=e=>{if(e.key==="Enter")go()}});
 }
 
+document.querySelectorAll(".menu .mlist button").forEach(b=>b.addEventListener("click",()=>{const d=b.closest("details");if(d)d.open=false}));
+document.addEventListener("click",e=>document.querySelectorAll(".menu[open]").forEach(d=>{if(!d.contains(e.target))d.open=false}));
+document.querySelectorAll(".menu").forEach(d=>d.addEventListener("toggle",()=>{if(d.open)document.querySelectorAll(".menu[open]").forEach(o=>{if(o!==d)o.open=false})}));
 /* ---------- editor ---------- */
 function nextId(){const y=new Date().getFullYear();let n=0;issues.forEach(i=>{const m=String(i.id).match(/^VQA-(\d{4})-(\d+)$/);if(m&&+m[1]===y)n=Math.max(n,+m[2])});return `VQA-${y}-${String(n+1).padStart(3,"0")}`}
 function input(f,v){
