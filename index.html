@@ -80,12 +80,14 @@ h1{font-size:20px;font-weight:600;margin:0}
 .flag{font-size:11px;font-weight:600;color:var(--danger);background:var(--danger-bg);padding:1px 7px;border-radius:4px}
 .empty{background:var(--card);border:1px dashed var(--line2);border-radius:var(--radius);padding:28px;text-align:center;color:var(--sub)}
 /* editor */
-.overlay{position:fixed;inset:0;background:rgba(10,12,16,.45);display:none;z-index:10;justify-content:flex-end}
+.overlay{position:fixed;inset:0;background:rgba(10,12,16,.45);display:none;z-index:10;justify-content:center;align-items:center;padding:2vh 12px}
 .overlay.open{display:flex}
-.drawer{background:var(--bg);width:min(1000px,100%);height:100%;overflow:auto;display:flex;flex-direction:column}
+.drawer{background:var(--bg);width:min(1180px,100%);height:100%;max-height:96vh;overflow:auto;display:flex;flex-direction:column;border-radius:14px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+@media (max-width:760px){.overlay{padding:0}.drawer{max-height:100vh;border-radius:0}}
 .dhead{position:sticky;top:0;background:var(--card);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;gap:8px;align-items:center;justify-content:space-between;z-index:2}
 .dhead h2{font-size:16px;margin:0;font-weight:600}
-.dbody{padding:16px;display:grid;gap:12px;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);align-items:start}
+.dbody{padding:16px;display:grid;gap:12px;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start}
+.dbody.collapsed .more{display:none}.moretog{display:flex;justify-content:center}.moretog .btn{min-width:220px}
 .dbody>*{grid-column:1/-1}.dbody>.sec-photos{grid-column:1}.dbody>.sec-tl{grid-column:2}
 @media (max-width:760px){.dbody>.sec-photos,.dbody>.sec-tl{grid-column:1/-1}}
 .sec{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
@@ -101,7 +103,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .tl div{font-size:13px;border-left:2px solid var(--accent);padding:2px 0 2px 10px}
 .addrow{display:flex;gap:8px}
 .notebox{margin-top:12px;border-top:1px solid var(--line);padding-top:10px;display:flex;flex-direction:column;gap:6px}.notebox label{font-size:12px;font-weight:600;color:var(--accent)}
-.notebox textarea{border:1px solid var(--line2);background:var(--card);border-radius:7px;padding:8px 10px;width:100%;font-size:14px;resize:vertical;min-height:56px;font-family:inherit}
+.notebox textarea{border:1px solid var(--line2);background:var(--card);border-radius:7px;padding:6px 9px;width:100%;font-size:13px;resize:vertical;min-height:38px;font-family:inherit}
 .noterow{display:flex;gap:8px;align-items:center;justify-content:space-between}.noterow .days{font-size:12px}
 .addrow input{flex:1;border:1px solid var(--line2);background:var(--card);border-radius:7px;padding:7px 9px}
 details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
@@ -122,7 +124,7 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .sum .kv span{display:block;font-size:11px;color:var(--sub)}
 .sum .kv b{font-weight:600;font-size:14px}
 
-.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-bottom:10px}
+.thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:10px}
 .thumbs .th:only-child{aspect-ratio:4/3}
 .th{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--line);border:1px solid var(--line)}
 .th img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in;background:#fff}
@@ -897,11 +899,17 @@ function openEditor(item){
   $("form").innerHTML=`<div class="sum" id="sum"></div>`+SECTIONS.map(([s,t])=>s==="photos"?`<div class="sec sec-photos"><h4>${t}</h4><div class="thumbs" id="thumbs"></div>
     <div class="photobtns" id="photoBtns"><label class="btn small" for="camIn">Take photo</label><input type="file" id="camIn" accept="image/*" capture="environment" class="hidden">
     <label class="btn small" for="galIn">Add from gallery</label><input type="file" id="galIn" accept="image/*" multiple class="hidden"><span class="err" id="photoErr"></span></div><div class="notebox"><label for="f_note">Note</label>
-    <textarea id="f_note" rows="3" placeholder="Note for this issue">${esc(editing.note||"")}</textarea>
+    <textarea id="f_note" rows="2" placeholder="Note for this issue">${esc(editing.note||"")}</textarea>
     <div class="noterow"><span class="days" id="noteMsg">${isNew?"Saved to Excel when you press Save":"Saved in the Note column of the Excel"}</span>${isNew?"":`<button class="btn small primary" type="button" id="noteBtn">Save note</button>`}</div></div></div>`
     :(FIELDS.some(f=>f[3]===s&&active(f))?`<div class="sec sec-${s}"><h4>${t}</h4><div class="grid">${FIELDS.filter(f=>f[3]===s&&active(f)).map(f=>input(f,editing[f[0]])).join("")}</div></div>`:"")).join("")
     +(extras.length?`<div class="sec"><h4>Other fields (from your Excel)</h4><div class="grid">${extras.map((h,ix)=>{const v=(editing.x||{})[h]??"";const long=String(v).length>60;
       return long?`<div class="f wide"><label for="xf_${ix}">${esc(h)}</label><textarea id="xf_${ix}">${esc(v)}</textarea></div>`:`<div class="f"><label for="xf_${ix}">${esc(h)}</label><input id="xf_${ix}" ${/date/i.test(h)?'type="date"':""} value="${esc(v)}"></div>`}).join("")}</div></div>`:"");
+  // existing issue: show summary, photos and timeline; the other fields open with "Edit details"
+  const moreSecs=[...$("form").querySelectorAll(".sec")].filter(el=>!el.classList.contains("sec-photos")&&!el.classList.contains("sec-tl"));
+  moreSecs.forEach(el=>el.classList.add("more"));
+  if(moreSecs.length){const t=document.createElement("div");t.className="moretog";t.innerHTML=`<button class="btn" type="button" id="moreBtn" aria-expanded="${isNew}">${isNew?"Hide details ▴":"Edit details ▾"}</button>`;moreSecs[0].before(t);
+    $("moreBtn").onclick=()=>{const c=$("form").classList.toggle("collapsed");$("moreBtn").textContent=c?"Edit details ▾":"Hide details ▴";$("moreBtn").setAttribute("aria-expanded",String(!c));if(!c)setTimeout(()=>moreSecs[0].scrollIntoView({behavior:"smooth",block:"start"}),30)}}
+  $("form").classList.toggle("collapsed",!isNew);
   renderThumbs();setupPhotoInputs();
   const upd=()=>{const tmp=readForm();renderSum(tmp);const r=rate(tmp),d=daysOpen(tmp);if($("f_defectRate"))$("f_defectRate").textContent=r==null?"—":Math.round(r*1000)/10+"%";if($("f_daysOpen"))$("f_daysOpen").textContent=d==null?"—":d};
   $("form").oninput=upd;upd();
@@ -1053,7 +1061,7 @@ $("ov").addEventListener("click",e=>{if(e.target.id==="ov")closeEditor(false)});
 $("saveBtn").onclick=async()=>{
   const o=readForm();o.photos=[...editing.photos];
   if(editing._uploading){$("formErr").textContent="Wait for photos to finish saving.";return}
-  if(!o.id){$("formErr").textContent="Enter an issue ID.";return}
+  if(!o.id){$("form").classList.remove("collapsed");$("formErr").textContent="Enter an issue ID.";return}
   if(isNew&&issues.some(i=>i.id===o.id)){$("formErr").textContent="That issue ID already exists.";return}
   if(o.status==="Closed"&&!o.closedDate)o.closedDate=todayISO();
   $("saveBtn").disabled=true;editing._added=[];
