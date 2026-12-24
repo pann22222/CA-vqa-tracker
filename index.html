@@ -50,6 +50,14 @@ h1{font-size:20px;font-weight:600;margin:0}
 .kpi.active{outline:2px solid var(--accent)}
 .charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:14px}
 .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:14px}
+.perf{margin-bottom:18px}.perf .panel{margin-bottom:10px}.pfsub{font-size:15px;margin:6px 0 10px}
+.pfbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}.pfbar b{font-size:15px;margin-right:6px}.pfbar select{border:1px solid var(--line2);border-radius:7px;padding:5px 8px;background:var(--card)}
+.seg{display:inline-flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden}.seg button{border:0;background:var(--card);padding:5px 12px;font-size:13px;cursor:pointer;color:var(--sub)}.seg button.on{background:var(--accent);color:#fff}
+.pfk .kpi{cursor:default}.pfk .kpi i{display:block;font-style:normal;font-size:12px;color:var(--mute);margin-top:2px}
+.pfch{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:6px;height:150px}.pfm{display:flex;flex-direction:column;align-items:stretch;border:0;background:none;padding:0;cursor:pointer;min-width:0}.pfm:disabled{cursor:default;opacity:.4}
+.pfb{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--line2)}.pfb i{width:38%;max-width:14px;border-radius:2px 2px 0 0;min-height:1px}.pfm:hover:not(:disabled) .pfl{text-decoration:underline}
+.pfl{font-size:11px;color:var(--sub);text-align:center;margin-top:4px}.pflg{display:flex;gap:14px;font-size:12px;color:var(--sub);margin-top:8px;flex-wrap:wrap}.pflg i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.pft{width:100%;border-collapse:collapse;font-size:13px}.pft th,.pft td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}.pft th{font-weight:600;color:var(--sub);font-size:12px}.pft th:first-child,.pft td:first-child{text-align:left}.pfrow{cursor:pointer}.pfrow:hover{background:var(--bg)}
 .panel h3{font-size:13px;font-weight:600;margin:0 0 10px;color:var(--sub)}
 .bar{display:grid;grid-template-columns:minmax(0,1fr) 28px;gap:8px;align-items:center;font-size:13px;margin-bottom:7px;cursor:pointer;background:none;border:0;padding:0;width:100%;text-align:left}
 .bar .t{display:flex;flex-direction:column;gap:3px;min-width:0}
@@ -271,6 +279,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <section id="vTable" class="hidden"></section>
   <section id="vTasks" class="hidden"></section>
   <section id="vDash" class="hidden">
+    <div id="perf" class="perf"></div>
+    <h3 class="pfsub">This week</h3>
     <div class="kpis" id="kpis"></div>
     <div class="panel" style="margin-bottom:14px"><h3>By Project / Model</h3><div id="chProject"></div></div>
     <div class="charts">
@@ -722,7 +732,7 @@ function renderProjects(){
   $("chProject").querySelectorAll("button.prow").forEach(b=>b.onclick=()=>{projF=b.dataset.p;$("q").value="";custF="";kpiFilter="";sevF.clear();showClosed="week";view="board";lsSet("vqaView",view);render()});
 }
 function renderDash(){
-  renderProjects();
+  renderPerf();renderProjects();
   const open=issues.filter(isOpen),cw=issues.filter(closedThisWeek);
   const K=[["Open + closed this week",open.length+cw.length],["Open",open.length],["Closed this week",cw.length],["8D overdue",issues.filter(overdue).length]];
   $("kpis").innerHTML=K.map(([l,v])=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div></div>`).join("");
@@ -869,6 +879,54 @@ function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.pa
   $("tkDel").onclick=async()=>{if(!confirmDel(T.title))return;await commit(()=>{tasks=tasks.filter(x=>x.id!==T.id)});close();render()};
   $("tkDlg").classList.add("open");setTimeout(()=>$("tk_title").focus(),30)}
 function confirmDel(t){return window.confirm(`Delete the task "${t}"? (Files stay in the task_files folder.)`)}
+
+/* ---------- Dashboard: performance by year / month ---------- */
+let pfYear=null,pfMode="year",pfMonth=null;
+const MON=["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+const ym=d=>{const m=/^(\d{4})-(\d{2})/.exec(d||"");return m?[+m[1],+m[2]-1]:null};
+function milHist(){try{return JSON.parse(localStorage.getItem("vqaMilHist")||"{}")||{}}catch(e){return {}}}
+function milFor(y,m){let t=0,n=0;for(const [k,v] of Object.entries(milHist())){const [ky,kw]=k.split("-W").map(Number);const d=isoThu(ky,kw);if(d.getFullYear()===y&&(m==null||d.getMonth()===m)){t+=+v||0;n++}}return n?t:null}
+function pfStats(y,m){const inP=d=>{const p=ym(d);return !!p&&p[0]===y&&(m==null||p[1]===m)};
+  const found=issues.filter(i=>inP(i.dateFound)),closed=issues.filter(i=>!isOpen(i)&&inP(i.closedDate));
+  const stillOpen=found.filter(isOpen);return {found,closed,stillOpen,serious:found.filter(i=>i.severity==="Critical"||i.severity==="Major"),mil:milFor(y,m)}}
+function pfTable(rows,cols,left=[]){return `<div style="overflow-x:auto"><table class="pft"><tr>${cols.map((c,i)=>`<th${left.includes(i)?' style="text-align:left"':""}>${c}</th>`).join("")}</tr>${rows.join("")}</table></div>`}
+function pfGroup(list,key,closedList){const m=new Map();list.forEach(i=>{const k=(key==="customer"?custOf(i):String(i[key]||"").trim())||"(blank)";const o=m.get(k)||{f:0,o:0};o.f++;if(isOpen(i))o.o++;m.set(k,o)});
+  return [...m.entries()].sort((a,b)=>b[1].f-a[1].f||a[0].localeCompare(b[0]))}
+function renderPerf(){const el=$("perf");if(!el)return;
+  const years=[...new Set(issues.flatMap(i=>[ym(i.dateFound),ym(i.closedDate)]).filter(Boolean).map(p=>p[0]))].sort();const nowY=new Date().getFullYear();if(!years.includes(nowY))years.push(nowY);years.sort();
+  if(!pfYear||!years.includes(pfYear))pfYear=years.includes(nowY)?nowY:years[years.length-1];
+  const lastM=pfYear<nowY?11:pfYear>nowY?-1:new Date().getMonth();if(pfMonth==null||pfMonth>Math.max(0,lastM))pfMonth=Math.max(0,lastM);
+  const M=pfMode==="month"?pfMonth:null,S=pfStats(pfYear,M),P=pfStats(pfYear-1,M);
+  const rate=(c,f)=>f?Math.round(c/f*100)+"%":"–",cmp=(v,lbl)=>years.includes(pfYear-1)?`<i>${pfYear-1}: ${v}</i>`:`<i>${lbl||"&nbsp;"}</i>`;
+  const per=pfMode==="month"?`${MON[pfMonth]} ${pfYear}`:String(pfYear);
+  let h=`<div class="pfbar"><b>Performance</b><label for="pfY" class="days">Year</label><select id="pfY">${years.map(y=>`<option${y===pfYear?" selected":""}>${y}</option>`).join("")}</select>
+    <div class="seg" role="group" aria-label="Yearly or monthly"><button class="${pfMode==="year"?"on":""}" data-pm="year" aria-pressed="${pfMode==="year"}">Yearly</button><button class="${pfMode==="month"?"on":""}" data-pm="month" aria-pressed="${pfMode==="month"}">Monthly</button></div>
+    ${pfMode==="month"?`<select id="pfM" aria-label="Month">${MON.map((n,i)=>i<=Math.max(0,lastM)?`<option value="${i}"${i===pfMonth?" selected":""}>${n}</option>`:"").join("")}</select>`:""}</div>
+  <div class="kpis pfk">
+    <div class="kpi"><div class="l">Issues found · ${per}</div><div class="v">${S.found.length}</div>${cmp(P.found.length)}</div>
+    <div class="kpi"><div class="l">Closed</div><div class="v">${S.closed.length}</div><i>${rate(S.closed.length,S.found.length)} close rate</i></div>
+    <div class="kpi"><div class="l">Still open (found ${pfMode==="month"?"this month":"this year"})</div><div class="v" style="color:${S.stillOpen.length?"#b26a00":"inherit"}">${S.stillOpen.length}</div><i>${S.stillOpen.filter(i=>i.severity==="Critical"||i.severity==="Major").length} Critical / Major</i></div>
+    <div class="kpi"><div class="l">Critical / Major found</div><div class="v">${S.serious.length}</div>${cmp(P.serious.length,S.found.length?Math.round(S.serious.length/S.found.length*100)+"% of found":"")}</div>
+    <div class="kpi"><div class="l">Reject lots (MIL)</div><div class="v">${S.mil==null?"–":S.mil}</div><i>${S.mil==null?"saved when you make weekly reports":"from weekly reports"}</i></div></div>`;
+  if(pfMode==="year"){
+    const mm=MON.map((n,i)=>{const s=pfStats(pfYear,i);return {n,i,f:s.found.length,c:s.closed.length,sr:s.serious.length}});const mx=Math.max(1,...mm.map(x=>Math.max(x.f,x.c)));
+    h+=`<div class="panel"><h3>Found vs closed by month – ${pfYear}</h3><div class="pfch">${mm.map(x=>`<button class="pfm" data-mon="${x.i}" title="${x.n}: ${x.f} found, ${x.c} closed" ${x.i>lastM?"disabled":""}><span class="pfb"><i style="height:${x.f/mx*100}%;background:#85B7EB"></i><i style="height:${x.c/mx*100}%;background:#1D9E75"></i></span><span class="pfl">${x.n}</span></button>`).join("")}</div>
+      <div class="pflg"><span><i style="background:#85B7EB"></i>Found</span><span><i style="background:#1D9E75"></i>Closed</span><span class="days">Click a month to see it</span></div></div>`;
+    let open=issues.filter(i=>{const f=ym(i.dateFound);return f&&(f[0]<pfYear)&&(isOpen(i)||(ym(i.closedDate)||[0])[0]>=pfYear)}).length;   // carried over into the year
+    const rows=mm.filter(x=>x.i<=lastM).map(x=>{open+=x.f-x.c;return `<tr><td>${x.n}</td><td>${x.f}</td><td>${x.c}</td><td>${Math.max(0,open)}</td><td>${rate(x.c,x.f)}</td><td>${x.sr}</td></tr>`});
+    h+=`<div class="panel"><h3>Monthly table – ${pfYear}</h3>${pfTable(rows,["Month","Found","Closed","Open at month end","Close rate","Critical / Major"])}</div>`}
+  else{const L=[...S.found].sort((a,b)=>String(b.dateFound).localeCompare(String(a.dateFound)));
+    h+=`<div class="panel"><h3>Issues found in ${per} (${L.length})</h3>${L.length?pfTable(L.map(i=>`<tr class="pfrow" data-id="${esc(i.id)}" tabindex="0"><td>${esc(String(i.id).replace(/^VQA-\d{4}-/,""))}</td><td>${md(i.dateFound)}</td><td style="text-align:left">${esc(trunc(i.partDesc||i.partNo||"",34))}</td><td style="text-align:left">${esc(i.supplier||"–")}</td><td>${esc(i.severity||"–")}</td><td style="text-align:left">${esc(i.status||"")}</td></tr>`),["ID","Found","Part","Supplier","Severity","Status"],[2,3,5]):'<p class="days">No issues found this month.</p>'}</div>`}
+  const byC=pfGroup(S.found,"customer"),byS=pfGroup(S.found,"supplier");
+  h+=`<div class="charts pf2"><div class="panel"><h3>By customer – ${per}</h3>${byC.length?pfTable(byC.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.f}</td><td>${v.f-v.o}</td><td>${v.o}</td><td>${rate(v.f-v.o,v.f)}</td></tr>`),["Customer","Found","Closed","Open","Close rate"]):'<p class="days">No issues.</p>'}</div>
+    <div class="panel"><h3>Top suppliers – ${per}</h3>${byS.length?pfTable(byS.slice(0,8).map(([k,v],n)=>`<tr><td>${n+1}. ${esc(k)}</td><td>${v.f}</td><td>${v.o}</td><td>${S.found.length?Math.round(v.f/S.found.length*100)+"%":"–"}</td></tr>`),["Supplier","Issues","Open","Share"]):'<p class="days">No issues.</p>'}</div></div>`;
+  el.innerHTML=h;
+  $("pfY").onchange=e=>{pfYear=+e.target.value;pfMonth=null;renderPerf()};
+  el.querySelectorAll("[data-pm]").forEach(b=>b.onclick=()=>{pfMode=b.dataset.pm;renderPerf()});
+  if($("pfM"))$("pfM").onchange=e=>{pfMonth=+e.target.value;renderPerf()};
+  el.querySelectorAll("[data-mon]").forEach(b=>b.onclick=()=>{pfMode="month";pfMonth=+b.dataset.mon;renderPerf()});
+  el.querySelectorAll(".pfrow").forEach(r=>{const go=()=>{const it=issues.find(i=>i.id===r.dataset.id);if(it)openEditor(it)};r.onclick=go;r.onkeydown=e=>{if(e.key==="Enter")go()}});
+}
 
 /* ---------- editor ---------- */
 function nextId(){const y=new Date().getFullYear();let n=0;issues.forEach(i=>{const m=String(i.id).match(/^VQA-(\d{4})-(\d+)$/);if(m&&+m[1]===y)n=Math.max(n,+m[2])});return `VQA-${y}-${String(n+1).padStart(3,"0")}`}
@@ -1934,7 +1992,7 @@ function wrBuild(inp){
     // MIL = reject lots of the IQC chart week (the week shown on the IQC slide), all IQC projects added
     const rw=show!==null?show:parseInt(String(week).replace(/\D/g,""),10);let mil=null;const rejRw={};
     if(Number.isFinite(rw)){const got=results.filter(([,r])=>r.in_lots[rw]!=null);if(got.length)mil=results.reduce((a,[,r])=>a+(r.rej_lot[rw]||0),0);got.forEach(([nm,r])=>rejRw[nm]=r.rej_lot[rw]||0);
-      if(mil===null)check(false,`MIL: no IQC data for WK${rw} - MIL left blank`);else{lsSet("vqaMil",JSON.stringify({week:rw,mil}));check(true,`MIL (IQC reject lots WK${rw}, ${got.length} project${got.length!==1?"s":""}): ${mil}`)}}
+      if(mil===null)check(false,`MIL: no IQC data for WK${rw} - MIL left blank`);else{lsSet("vqaMil",JSON.stringify({week:rw,mil}));{const hst=milHist();hst[`${reportYear(rw)}-W${rw}`]=mil;lsSet("vqaMilHist",JSON.stringify(hst))}check(true,`MIL (IQC reject lots WK${rw}, ${got.length} project${got.length!==1?"s":""}): ${mil}`)}}
     results.forEach(([,res])=>weeks.forEach(w=>{if(show!==null&&w>show)for(const k in res)res[k][w]=null;
       if(IQ.commonTarget!==null&&IQ.commonTarget!==undefined)res.target[w]=res.in_lots[w]!==null?IQ.commonTarget:null}));
     let ti=0,tr=0;const lines=[],per={};
