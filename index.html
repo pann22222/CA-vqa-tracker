@@ -906,8 +906,7 @@ function renderPerf(){const el=$("perf");if(!el)return;
     <div class="kpi"><div class="l">Issues found · ${per}</div><div class="v">${S.found.length}</div>${cmp(P.found.length)}</div>
     <div class="kpi"><div class="l">Closed</div><div class="v">${S.closed.length}</div><i>${rate(S.closed.length,S.found.length)} close rate</i></div>
     <div class="kpi"><div class="l">Still open (found ${pfMode==="month"?"this month":"this year"})</div><div class="v" style="color:${S.stillOpen.length?"#b26a00":"inherit"}">${S.stillOpen.length}</div><i>${S.stillOpen.filter(i=>i.severity==="Critical"||i.severity==="Major").length} Critical / Major</i></div>
-    <div class="kpi"><div class="l">Critical / Major found</div><div class="v">${S.serious.length}</div>${cmp(P.serious.length,S.found.length?Math.round(S.serious.length/S.found.length*100)+"% of found":"")}</div>
-    <div class="kpi"><div class="l">Reject lots (MIL)</div><div class="v">${S.mil==null?"–":S.mil}</div><i>${S.mil==null?"saved when you make weekly reports":"from weekly reports"}</i></div></div>`;
+    <div class="kpi"><div class="l">Critical / Major found</div><div class="v">${S.serious.length}</div>${cmp(P.serious.length,S.found.length?Math.round(S.serious.length/S.found.length*100)+"% of found":"")}</div></div>`;
   if(pfMode==="year"){
     const mm=MON.map((n,i)=>{const s=pfStats(pfYear,i);return {n,i,f:s.found.length,c:s.closed.length,sr:s.serious.length}});const mx=Math.max(1,...mm.map(x=>Math.max(x.f,x.c)));
     h+=`<div class="panel"><h3>Found vs closed by month – ${pfYear}</h3><div class="pfch">${mm.map(x=>`<button class="pfm" data-mon="${x.i}" title="${x.n}: ${x.f} found, ${x.c} closed" ${x.i>lastM?"disabled":""}><span class="pfb"><i style="height:${x.f/mx*100}%;background:#85B7EB"></i><i style="height:${x.c/mx*100}%;background:#1D9E75"></i></span><span class="pfl">${x.n}</span></button>`).join("")}</div>
