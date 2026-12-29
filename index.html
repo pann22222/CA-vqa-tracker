@@ -135,6 +135,11 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .sum .kv div{background:var(--bg);border-radius:8px;padding:8px 10px}
 .sum .kv span{display:block;font-size:11px;color:var(--sub)}
 .sum .kv b{font-weight:600;font-size:14px}
+.sum .si{border:1px solid transparent;background:transparent;border-radius:6px;padding:2px 6px;margin-left:-7px;font:inherit;color:inherit;width:100%;min-width:0}
+.sum .si:hover{border-color:var(--line2);background:var(--card)}.sum .si:focus{border-color:var(--accent);background:var(--card);outline:none}
+.sum .kv .si{font-weight:600;font-size:14px}.sum .pn .pnI{font-size:18px;font-weight:500;width:auto;max-width:60%;font-family:inherit;margin-left:-7px}.sum .pn small .si{font-family:inherit}.sum .pn small .si{font-size:13px;width:auto;max-width:40%}
+.sum .pdI{font-size:13px;color:var(--sub)}.sum select.si{border-radius:999px;padding:2px 8px;font-size:13px;font-weight:600;cursor:pointer;width:auto;max-width:100%;margin-left:0}
+.sum .sevrow{display:flex;gap:6px;align-items:center}.sum .sevrow select.si{border-radius:6px;background:transparent;font-size:14px}
 
 .thumbs{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;margin-bottom:10px}
 .thumbs .th:only-child{aspect-ratio:4/3}
@@ -953,11 +958,21 @@ function input(f,v){
   const typ=t==="date"?"date":t==="number"?"number":"text";
   return `<div class="f"><label for="${id}">${label}</label><input id="${id}" type="${typ}" value="${esc(v??"")}"${k==="id"&&!isNew?" readonly":""}></div>`;
 }
+// top summary of the issue window: the main fields can be edited right here (they stay in step with the fields under "Edit details")
+const SUMK=["partNo","custPartNo","partDesc","customer","supplier","status","severity"];
 function renderSum(o){const el=$("sum");if(!el)return;const c=STATUS_COLOR[o.status]||["#eceef1","#444b55"];const d=daysOpen(o);
-  el.innerHTML=`<div><div class="pn">${esc(o.partNo||"No part number")}${o.custPartNo?` <small>/ ${esc(o.custPartNo)}</small>`:""}</div>${o.partDesc?`<div class="pd">${esc(o.partDesc)}</div>`:""}</div>
-  <div class="kv"><div><span>Customer</span><b>${esc(o.customer||"—")}</b></div><div><span>Supplier</span><b>${esc(o.supplier||"—")}</b></div>
-  <div><span>Status</span><b><span class="pill" style="background:${c[0]};color:${c[1]}">${esc(o.status||"No status")}</span></b></div>
-  <div><span>Severity · days open</span><b>${esc(o.severity||"—")} · ${d==null?"—":d}</b></div></div>`}
+  const has=k=>!!$("f_"+k);
+  if(!el.dataset.built){
+    const inp=(k,ph,cls)=>has(k)?`<input class="si ${cls||""}" id="s_${k}" value="${esc(o[k]||"")}" placeholder="${ph}" aria-label="${ph}"${cls==="pnI"||cls==="cpI"?` size="${Math.max(String(o[k]||ph).length,8)+1}"`:""}${(FIELDS.find(f=>f[0]===k)||[])[2]==="list"?` list="dl_${k}"`:""}>`:`<span class="${cls||""}">${esc(o[k]||"")}</span>`;
+    const sel=k=>{if(!has(k))return `<b>${esc(o[k]||"—")}</b>`;const opts=[...CHOICES[k]];if(o[k]&&!opts.includes(o[k]))opts.push(o[k]);return `<select class="si" id="s_${k}" aria-label="${k}"><option value=""></option>${opts.map(x=>`<option${x===o[k]?" selected":""}>${esc(x)}</option>`).join("")}</select>`};
+    el.innerHTML=`<div><div class="pn">${inp("partNo","Part number","pnI")} <small>/ ${inp("custPartNo","Customer P/N","cpI")}</small></div><div class="pd">${inp("partDesc","Part description","pdI")}</div></div>
+    <div class="kv"><div><span>Customer</span>${inp("customer","Customer","kvI")}</div><div><span>Supplier</span>${inp("supplier","Supplier","kvI")}</div>
+    <div><span>Status</span>${sel("status")}</div><div><span>Severity · days open</span><div class="sevrow">${sel("severity")}<b id="s_days">· ${d==null?"—":d}</b></div></div></div>`;
+    el.dataset.built="1";
+    SUMK.forEach(k=>{const sc=$("s_"+k);if(!sc)return;sc.addEventListener("input",()=>{const f=$("f_"+k);if(f){f.value=sc.value;f.dispatchEvent(new Event("input",{bubbles:true}))}})})}
+  SUMK.forEach(k=>{const sc=$("s_"+k);if(sc&&document.activeElement!==sc&&sc.value!==(o[k]||""))sc.value=o[k]||""});
+  const st=$("s_status");if(st){st.style.background=c[0];st.style.color=c[1]}
+  if($("s_days"))$("s_days").textContent=`· ${d==null?"—":d}`}
 function openEditor(item){
   isNew=!item;editing=item?JSON.parse(JSON.stringify(item)):{id:nextId(),dateFound:todayISO(),status:"Verifying",customer:"",waiver:"Not needed",actionOn:"Us"};
   $("dTitle").textContent=isNew?"New issue":editing.id;$("formErr").textContent="";
