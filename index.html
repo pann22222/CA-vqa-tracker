@@ -31,6 +31,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){.btn.primary{color:#0d1620}}
 .btn.danger{color:var(--danger)}
+.np-l{font-size:13px;font-weight:600;margin:0 0 6px}#npDlg input[type=date]{border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:var(--card)}.np-res{background:#e6f1fb;color:#0c447c;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
 .bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer}.menu>summary::-webkit-details-marker{display:none}
 .mlist{position:absolute;top:calc(100% + 6px);left:0;z-index:9;background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:6px;min-width:220px;display:flex;flex-direction:column}
@@ -273,6 +274,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
       <details class="menu"><summary class="btn">Reports ▾</summary><div class="mlist right" role="menu">
         <button id="wrBtn" role="menuitem">Weekly report<small>PowerPoint + GVQA Excel</small></button>
         <button id="expBtn" role="menuitem">Export slides<small>CA issue report</small></button>
+        <button id="newPgBtn" role="menuitem">New issues – one page<small>1 slide: this week's new issues</small></button>
         <button id="txtBtn" role="menuitem">Text summary<small>one sentence per issue</small></button></div></details>
       <details class="menu"><summary class="btn" aria-label="More actions" title="More">⋯</summary><div class="mlist right" role="menu">
         <button id="reloadBtn" role="menuitem">Reload from Excel</button>
@@ -316,6 +318,18 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
 </div>
 <div class="dialog" id="dlg"><div class="box"><p id="dlgText"></p><div class="row"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgYes">OK</button></div></div></div>
 <div class="dialog" id="tkDlg"><div class="box" id="tkBody" style="max-width:620px;max-height:92vh;overflow:auto"></div></div>
+<div class="dialog" id="npDlg"><div class="box" style="max-width:470px">
+  <h3 style="margin:0 0 12px;font-size:16px">New issues – one page</h3>
+  <div class="np-l">Found between</div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><input type="date" id="npD0" aria-label="From"><span class="days">to</span><input type="date" id="npD1" aria-label="To"></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-npq="wk">This week</button><button class="btn small" data-npq="lwk">Last week</button><button class="btn small" data-npq="mo">This month</button></div>
+  <div class="np-l">Severity</div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:14px" id="npSev"></div>
+  <div class="np-l">Status</div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npSt" value="all"> Open and closed</label><label><input type="radio" name="npSt" value="open"> Only still open</label></div>
+  <div id="npRes" aria-live="polite" aria-atomic="true" class="np-res"></div>
+  <div class="row"><button class="btn" id="npCancel">Cancel</button><button class="btn primary" id="npGo">Download summary</button></div>
+</div></div>
 <div class="dialog" id="wkDlg"><div class="box">
   <h3 style="margin:0 0 6px;font-size:16px">Which days count as "this week"</h3>
   <p class="days" style="margin:0 0 14px">Used for "new / closed this week", the Closed this week button and the Dashboard. Saved in this browser.</p>
@@ -1143,6 +1157,32 @@ async function connect(h){
 $("pickBtn").onclick=async()=>{try{await connect(await window.showDirectoryPicker({mode:"readwrite"}))}catch(e){if(e.name!=="AbortError")toast("Couldn't open that folder.")}};
 $("reloadBtn").onclick=async()=>{if(pendingSave&&!(await ask("You have changes that aren't saved to Excel yet. Reload anyway and lose them?")))return;issues=await readExcel();pendingSave=false;$("retryBtn").classList.add("hidden");render();toast("Reloaded from Excel")};
 $("changeBtn").onclick=$("pickBtn").onclick;
+$("newPgBtn").onclick=()=>openNewPage();
+function openNewPage(){
+  let pref={};try{pref=JSON.parse(localStorage.getItem("vqaNewPage")||"{}")||{}}catch(e){}
+  const sevs=["Critical","Major","Minor"],sel=new Set(pref.sev||sevs);
+  $("npD0").value=wkStartISO();$("npD1").value=wkEndISO();
+  document.querySelectorAll('input[name=npSt]').forEach(r=>r.checked=r.value===(pref.st||"all"));
+  const range=()=>[$("npD0").value,$("npD1").value];
+  const inR=i=>{const [a,b]=range();return !!i.dateFound&&(!a||i.dateFound>=a)&&(!b||i.dateFound<=b)};
+  const pick=()=>{const only=document.querySelector('input[name=npSt]:checked').value==="open";const chosen=sevs.filter(k=>$("npS_"+k)&&$("npS_"+k).checked);
+    return issues.filter(i=>inR(i)&&(!only||isOpen(i))&&(chosen.includes(i.severity)||(!sevs.includes(i.severity)&&chosen.length===3)))};
+  const draw=()=>{const only=document.querySelector('input[name=npSt]:checked')?.value==="open";const base=issues.filter(i=>inR(i)&&(!only||isOpen(i)));
+    $("npSev").innerHTML=sevs.map(k=>`<label><input type="checkbox" id="npS_${k}"${sel.has(k)?" checked":""}> ${k} <span class="days">(${base.filter(i=>i.severity===k).length})</span></label>`).join("");
+    sevs.forEach(k=>$("npS_"+k).onchange=e=>{e.target.checked?sel.add(k):sel.delete(k);count()});count()};
+  const count=()=>{const [a,b]=range();const n=pick().length,per=n<=4?2:n<=9?3:n<=16?4:5;
+    $("npRes").textContent=a&&b&&a>b?"The From date is after the To date.":n?`${n} issue${n===1?"":"s"} on the page · ${per} cards per row${n>20?" · first 20 shown":""}`:"No issues match – change the dates or tick a severity"};
+  const q={wk:()=>[wkStartISO(),wkEndISO()],lwk:()=>{const sh=d=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()-7);return isoOf(x)};return [sh(wkStartISO()),sh(wkEndISO())]},
+    mo:()=>{const d=new Date();return [isoOf(new Date(d.getFullYear(),d.getMonth(),1,12)),isoOf(new Date(d.getFullYear(),d.getMonth()+1,0,12))]}};
+  document.querySelectorAll("[data-npq]").forEach(b=>b.onclick=()=>{const [a,c]=q[b.dataset.npq]();$("npD0").value=a;$("npD1").value=c;draw()});
+  ["npD0","npD1"].forEach(id=>$(id).onchange=draw);document.querySelectorAll('input[name=npSt]').forEach(r=>r.onchange=draw);
+  $("npCancel").onclick=()=>$("npDlg").classList.remove("open");
+  $("npGo").onclick=async()=>{const [a,b]=range();const L=pick();if(!L.length||(a&&b&&a>b)){count();return}
+    lsSet("vqaNewPage",JSON.stringify({sev:[...sel],st:document.querySelector('input[name=npSt]:checked').value}));
+    const isWk=a===wkStartISO()&&b===wkEndISO();const title=isWk?`${weekDefault()} new issues – one-page summary`:`New issues ${md(a)} – ${md(b)} – one-page summary`;
+    $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
+    if(ok){$("npDlg").classList.remove("open");toast("Summary downloaded")}};
+  draw();$("npDlg").classList.add("open")}
 $("teamBtn").onclick=async()=>{if(!fileH){toast("Connect to your tracker folder first.");return}const bu=(window.prompt("Team / BU name (shown on the issue slides and file names):",teamBU)||"").trim();if(!bu||bu===teamBU)return;
   const ok=await commit(()=>{teamBU=bu});$("buBadge").textContent=teamBU;toast(ok?`Team name set to ${bu}`:"Not saved to Excel yet")};
 (async()=>{
@@ -1241,6 +1281,32 @@ function addIssueSlides(pres,list,opts,assets){
   }
   function fitImg(s,p,x,y,w,h){const sc=Math.min(w/p.w,h/p.h);const iw=p.w*sc,ih=p.h*sc;s.addImage({data:p.data,x:x+(w-iw)/2,y:y+(h-ih)/2,w:iw,h:ih})}
 
+  /* one-page overview of this week's NEW issues: one card each (photo, severity, supplier, model, status, latest update) */
+  if(opts.newPage!==false){
+    const sevO={Critical:0,Major:1,Minor:2};const nw=(opts.newList||list.filter(isNewWk)).slice().sort((a,b)=>(sevO[a.severity]??9)-(sevO[b.severity]??9)||String(a.id).localeCompare(String(b.id)));
+    const s=pres.addSlide();header(s,opts.newTitle||`${opts.week} new issues – one-page summary`);
+    const cnt=k=>nw.filter(i=>i.severity===k).length;
+    const K=[[opts.newList?"New issues":"New this week",nw.length,NAVY],["Critical",cnt("Critical"),RED],["Major",cnt("Major"),ORANGE],["Minor",cnt("Minor"),SUB],["Still open",nw.filter(isOpen).length,NAVY]];
+    K.forEach(([l,v,c],k)=>{const x=0.4+k*1.87;s.addShape(pres.shapes.RECTANGLE,{x,y:0.74,w:1.72,h:0.5,fill:{color:BOX},line:{color:BOX}});
+      tb(s,[{text:String(v)+"  ",options:{fontSize:16,bold:true,color:c}},{text:l,options:{fontSize:9.5,color:SUB}}],{x:x+0.1,y:0.74,w:1.6,h:0.5,valign:"middle"})});
+    if(!nw.length)tb(s,opts.newList?"No issues match.":"No new issues this week.",{x:0.4,y:2.6,w:9.2,h:0.5,fontSize:16,color:SUB,align:"center"});
+    else{const n=nw.length,cols=n<=4?2:n<=9?3:n<=16?4:5,maxRows=n<=4?2:n<=9?3:4,shown=nw.slice(0,cols*maxRows),rows=Math.ceil(shown.length/cols);
+      const X0=0.4,Y0=1.36,W=9.2,H=4.05,g=0.1,cw=(W-g*(cols-1))/cols,ch=Math.min(1.9,(H-g*(rows-1))/rows),fs=cols>=5?6.5:cols===4?7.5:cols===3?8.5:10,pw=Math.min(ch*1.15,cw*0.38);
+      const TAG={Critical:["FCEBEB","791F1F","CR"],Major:["FAEEDA","633806","MA"],Minor:["EFEFEF","444444","MI"]};
+      shown.forEach((i,k)=>{const x=X0+(k%cols)*(cw+g),y=Y0+Math.floor(k/cols)*(ch+g);
+        s.addShape(pres.shapes.RECTANGLE,{x,y,w:cw,h:ch,fill:{color:"FFFFFF"},line:{color:LINE,width:0.75}});
+        const ph=(assets.photos[i.id]||[])[0];s.addShape(pres.shapes.RECTANGLE,{x:x+0.06,y:y+0.06,w:pw,h:ch-0.12,fill:{color:BOX},line:{color:BOX}});
+        if(ph)fitImg(s,ph,x+0.06,y+0.06,pw,ch-0.12);else tb(s,"No photo",{x:x+0.06,y:y+0.06,w:pw,h:ch-0.12,fontSize:7,color:SUB,align:"center",valign:"middle"});
+        const tg=TAG[i.severity],last=(statusLines(i,1)[0]||[]);const tx=x+pw+0.14,tw=cw-pw-0.2;
+        tb(s,[{text:String(i.id).replace(/^VQA-\d{4}-/,"")+"  ",options:{bold:true,color:NAVY}},{text:trunc(i.partDesc||i.partNo||"",cols>=4?24:34),options:{bold:true,color:INK}},
+          ...(tg?[{text:"  "+tg[2],options:{bold:true,color:tg[1],highlight:tg[0]}}]:[]),{text:"",options:{breakLine:true}},
+          {text:[i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.project,`found ${md(i.dateFound)}`].filter(Boolean).join(" · "),options:{color:SUB,breakLine:true}},
+          {text:i.status||"",options:{bold:true,color:isOpen(i)?ORANGE:"27500A",breakLine:true}},
+          {text:trunc(i.description||"",cols>=4?70:110),options:{color:INK,breakLine:!!last[1]}},
+          ...(last[1]?[{text:(last[0]?last[0]+" ":"")+trunc(last[1],cols>=4?70:110),options:{color:SUB,italic:true}}]:[])],
+          {x:tx,y:y+0.05,w:tw,h:ch-0.1,fontSize:fs,valign:"top",paraSpaceAfter:1.5,fit:"shrink"})});
+      if(nw.length>shown.length)tb(s,`+ ${nw.length-shown.length} more new issues – see the summary table`,{x:0.4,y:5.4,w:9.2,h:0.2,fontSize:8.5,color:SUB,align:"right"})}
+  }
   /* summary */
   if(opts.summary){
     const open=list.filter(isOpen);    const kp=["Total issues","MIL","VLRR","Open","Closed"];
