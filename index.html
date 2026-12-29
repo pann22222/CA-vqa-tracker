@@ -146,6 +146,9 @@ details summary{cursor:pointer;font-size:12px;color:var(--sub);margin-top:8px}
 .thumbs .th:only-child{aspect-ratio:4/3}
 .th{position:relative;aspect-ratio:1;border-radius:8px;overflow:hidden;background:var(--line);border:1px solid var(--line)}
 .th img{width:100%;height:100%;object-fit:contain;display:block;cursor:zoom-in;background:#fff}
+.mainph{position:absolute;left:6px;top:6px;background:rgba(11,58,110,.85);color:#fff;font-size:11px;font-weight:600;padding:2px 7px;border-radius:9px}
+.phmv{position:absolute;left:0;right:0;bottom:6px;display:flex;justify-content:center;gap:6px}.phmv button{border:0;background:rgba(0,0,0,.6);color:#fff;border-radius:6px;min-width:30px;height:26px;cursor:pointer;font-size:12px}.phmv button:hover{background:rgba(0,0,0,.8)}
+.th.over{outline:3px dashed var(--accent)}.th.drag{opacity:.5}
 .th .x{position:absolute;top:4px;right:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(0,0,0,.6);color:#fff;cursor:pointer;font-size:14px;line-height:24px;padding:0}
 .th.up{display:flex;align-items:center;justify-content:center;font-size:12px;color:var(--sub)}
 .photobtns{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
@@ -1218,9 +1221,17 @@ $("newBtn").onclick=()=>openEditor(null);
 /* ---------- photos (saved as files in the photos folder) ---------- */
 function renderThumbs(){
   const el=$("thumbs");if(!el)return;
-  el.innerHTML=editing.photos.map((n,ix)=>`<div class="th"><img data-photo="${esc(n)}" data-ix="${ix}" alt="Issue photo ${ix+1}"><button class="x" type="button" data-ix="${ix}" aria-label="Remove photo">×</button></div>`).join("")+(editing._uploading?`<div class="th up">Saving ${editing._uploading}…</div>`:"")+(!editing.photos.length&&!editing._uploading?'<span class="days">No photos yet</span>':"");
+  const N=editing.photos.length;
+  el.innerHTML=editing.photos.map((n,ix)=>`<div class="th" draggable="true" data-pix="${ix}"><img data-photo="${esc(n)}" data-ix="${ix}" alt="Issue photo ${ix+1}"><button class="x" type="button" data-ix="${ix}" aria-label="Remove photo">×</button>
+    ${ix===0?'<span class="mainph">Main photo</span>':""}${N>1?`<div class="phmv">${ix>0?`<button type="button" data-mv="${ix}" data-d="-1" aria-label="Move photo ${ix+1} left" title="Move left">◀</button>`:""}${ix>0?`<button type="button" data-mv="${ix}" data-d="first" aria-label="Make photo ${ix+1} the main photo" title="Make main photo">★</button>`:""}${ix<N-1?`<button type="button" data-mv="${ix}" data-d="1" aria-label="Move photo ${ix+1} right" title="Move right">▶</button>`:""}</div>`:""}</div>`).join("")+(editing._uploading?`<div class="th up">Saving ${editing._uploading}…</div>`:"")+(!editing.photos.length&&!editing._uploading?'<span class="days">No photos yet</span>':"");
   hydrate(el);
   el.querySelectorAll("img[data-ix]").forEach(im=>im.onclick=()=>{if(im.src){$("lbImg").src=im.src;$("lb").classList.add("open")}});
+  // reorder: arrows / star, or drag a photo onto another (the first photo is used on cards and slides)
+  const move=(from,to)=>{if(to<0||to>=editing.photos.length||from===to)return;const [p]=editing.photos.splice(from,1);editing.photos.splice(to,0,p);renderThumbs();$("form").dispatchEvent(new Event("input"))};
+  el.querySelectorAll("[data-mv]").forEach(b=>b.onclick=e=>{e.stopPropagation();const i=+b.dataset.mv;move(i,b.dataset.d==="first"?0:i+(+b.dataset.d))});
+  el.querySelectorAll(".th[data-pix]").forEach(t=>{t.ondragstart=e=>{e.dataTransfer.setData("text/plain",t.dataset.pix);t.classList.add("drag")};t.ondragend=()=>t.classList.remove("drag");
+    t.ondragover=e=>{e.preventDefault();t.classList.add("over")};t.ondragleave=()=>t.classList.remove("over");
+    t.ondrop=e=>{e.preventDefault();t.classList.remove("over");const f=+e.dataTransfer.getData("text/plain");if(Number.isFinite(f))move(f,+t.dataset.pix)}});
   el.querySelectorAll(".x").forEach(b=>b.onclick=async()=>{const n=editing.photos[+b.dataset.ix];if(!(await ask("Remove this photo from the issue? The image file stays in the photos folder.")))return;
     editing.photos.splice(+b.dataset.ix,1);if(editing._added.includes(n)){editing._added=editing._added.filter(x=>x!==n);photosH.removeEntry(n).catch(()=>{})}renderThumbs()});
 }
