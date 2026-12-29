@@ -730,7 +730,7 @@ function renderBoard(list){
 }
 async function moveStatus(id,st){
   const i=issues.find(x=>x.id===id);if(!i||i.status===st)return;
-  const o=Object.assign({},i,{status:st});if(st==="Closed"&&!o.closedDate)o.closedDate=todayISO();
+  const o=Object.assign({},i,{status:st,actionOn:actionForStatus(st)});if(st==="Closed"&&!o.closedDate)o.closedDate=todayISO();
   const d=new Date();o.timeline=(String(o.timeline||"").trim()?String(o.timeline).trim()+"\n":"")+`${p2(d.getMonth()+1)}/${p2(d.getDate())} Status changed to ${st}`;
   const ok=await commit(()=>{const ix=issues.findIndex(x=>x.id===id);if(ix>=0)issues[ix]=o});
   render();toast(ok?`${id} moved to ${st}`:"Moved here, but not yet saved to Excel");
@@ -1013,7 +1013,7 @@ function openEditor(item){
   $("form").classList.toggle("collapsed",!isNew);
   renderThumbs();setupPhotoInputs();
   const upd=()=>{const tmp=readForm();renderSum(tmp);const r=rate(tmp),d=daysOpen(tmp);if($("f_defectRate"))$("f_defectRate").textContent=r==null?"—":Math.round(r*1000)/10+"%";if($("f_daysOpen"))$("f_daysOpen").textContent=d==null?"—":d};
-  $("form").oninput=upd;upd();
+  $("form").oninput=e=>{if(e&&e.target&&(e.target.id==="f_status"||e.target.id==="s_status")&&$("f_actionOn")){$("f_actionOn").value=actionForStatus($("f_status").value)}upd()};upd();
   if($("tlBtn")){$("tlBtn").onclick=()=>{const v=$("tlAdd").value.trim();if(!v)return;const d=new Date();const stamp=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0");const ta=$("f_timeline");ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+stamp+" "+v;$("tlAdd").value="";
     const tl=$("form").querySelector(".tl");tl.innerHTML=ta.value.split("\n").filter(Boolean).map(l=>`<div>${esc(l)}</div>`).join("")};
   $("tlAdd").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("tlBtn").click()}})}
@@ -1266,6 +1266,8 @@ function setupPhotoInputs(){
 }
 
 /* ---------- CA issue report slides (shared builder) ---------- */
+// Action on follows the status: Waiting for customer -> Customer, Waiting for supplier -> Supplier, Verifying / Waiting for rework -> Us, Closed -> (none)
+function actionForStatus(st){st=st||"";if(st==="Closed")return "";if(/customer/i.test(st))return "Customer";if(/supplier|replacement/i.test(st))return "Supplier";return "Us"}
 function actionOf(i){const s=i.status||"";if(s==="Closed")return "";if(i.actionOn)return i.actionOn;if(s==="Waiting for customer")return "Customer";if(/supplier|replacement/i.test(s))return "Supplier";return "Us"}
 function trunc(s,n){s=String(s||"").replace(/\s+/g," ").trim();if(s.length<=n)return s;let c=s.slice(0,n-1);const sp=c.lastIndexOf(" ");if(sp>n*0.6)c=c.slice(0,sp);return c.replace(/[\s,;:.\-–]+$/,"")+"…"}
 function md(iso){if(!iso)return "";const m=String(iso).match(/^\d{4}-(\d{2})-(\d{2})$/);return m?m[1]+"/"+m[2]:iso}
