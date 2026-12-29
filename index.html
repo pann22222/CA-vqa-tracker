@@ -1182,7 +1182,7 @@ function openNewPage(){
   $("npCancel").onclick=()=>$("npDlg").classList.remove("open");
   $("npGo").onclick=async()=>{const [a,b]=range();const L=pick();if(!L.length||(a&&b&&a>b)){count();return}
     lsSet("vqaNewPage",JSON.stringify({sev:[...sel],st:document.querySelector('input[name=npSt]:checked').value}));
-    const isWk=a===wkStartISO()&&b===wkEndISO();const title=isWk?`${weekDefault()} new issues – one-page summary`:`New issues ${md(a)} – ${md(b)} – one-page summary`;
+    const isWk=a===wkStartISO()&&b===wkEndISO();const title=isWk?`${weekDefault()} new issues – summary`:`New issues ${md(a)} – ${md(b)} – summary`;
     $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
     if(ok){$("npDlg").classList.remove("open");toast("Summary downloaded")}};
   draw();$("npDlg").classList.add("open")}
@@ -1297,7 +1297,7 @@ function addIssueSlides(pres,list,opts,assets){
     const sevO={Critical:0,Major:1,Minor:2};const nw=(opts.newList||list.filter(isNewWk)).slice().sort((a,b)=>(sevO[a.severity]??9)-(sevO[b.severity]??9)||String(a.id).localeCompare(String(b.id)));
     const s=pres.addSlide();   // slim one-line header so the cards get the space
     s.addShape(pres.shapes.RECTANGLE,{x:0,y:0,w:10,h:0.42,fill:{color:NAVY},line:{color:NAVY}});
-    tb(s,[{text:`${teamBU} issue report  `,options:{bold:true,fontSize:15,color:"FFFFFF"}},{text:"|  "+(opts.newTitle||`${opts.week} new issues – one-page summary`),options:{fontSize:11,color:"DCE6F2"}}],{x:0.4,y:0,w:7.4,h:0.42,valign:"middle"});
+    tb(s,[{text:`${teamBU} issue report  `,options:{bold:true,fontSize:15,color:"FFFFFF"}},{text:"|  "+(opts.newTitle||`${opts.week} new issues – summary`),options:{fontSize:11,color:"DCE6F2"}}],{x:0.4,y:0,w:7.4,h:0.42,valign:"middle"});
     if(assets.logo){const b={x:8.1,y:0.05,w:1.5,h:0.32};const sc=Math.min(b.w/assets.logo.w,b.h/assets.logo.h);const w=assets.logo.w*sc,h=assets.logo.h*sc;s.addImage({data:assets.logo.data,x:b.x+b.w-w,y:b.y+(b.h-h)/2,w,h})}
     const cnt=k=>nw.filter(i=>i.severity===k).length;
     const K=[[opts.newList?"New issues":"New this week",nw.length,NAVY],["Critical",cnt("Critical"),RED],["Major",cnt("Major"),ORANGE],["Minor",cnt("Minor"),SUB],["Still open",nw.filter(isOpen).length,NAVY]];
