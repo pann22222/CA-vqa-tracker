@@ -31,6 +31,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){.btn.primary{color:#0d1620}}
 .btn.danger{color:var(--danger)}
+.pickme{outline:3px solid #f0a020;outline-offset:2px}
 .np-l{font-size:13px;font-weight:600;margin:0 0 6px}#npDlg input[type=date]{border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:var(--card)}.np-res{background:#e6f1fb;color:#0c447c;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
 .bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer;font-size:15px;font-weight:600;padding:10px 20px;line-height:1.2;display:flex;align-items:center;gap:6px}.menu>summary[aria-label]{padding:10px 14px}.menu>summary::-webkit-details-marker{display:none}
@@ -320,6 +321,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   </div>
 </div>
 <div class="dialog" id="dlg"><div class="box"><p id="dlgText"></p><div class="row"><button class="btn" id="dlgNo">Cancel</button><button class="btn primary" id="dlgYes">OK</button></div></div></div>
+<div class="dialog" id="chDlg"><div class="box"><p id="chText" style="margin:0 0 12px;font-weight:600"></p><div id="chBtns" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div><div class="row"><button class="btn" id="chCancel">Cancel</button></div></div></div>
 <div class="dialog" id="tkDlg"><div class="box" id="tkBody" style="max-width:620px;max-height:92vh;overflow:auto"></div></div>
 <div class="dialog" id="npDlg"><div class="box" style="max-width:470px">
   <h3 style="margin:0 0 12px;font-size:16px">New issues – one page</h3>
@@ -615,6 +617,8 @@ function overdue(i){return isOpen(i)&&i.dueDate&&!i.replyDate&&i.dueDate<todayIS
 function lastLine(i){const l=String(i.timeline||"").split("\n").map(s=>s.trim()).filter(Boolean);return l[l.length-1]||""}
 function toast(t){const m=$("msg");m.textContent=t;m.style.display="block";clearTimeout(toast.t);toast.t=setTimeout(()=>m.style.display="none",3200)}
 function ask(text){return new Promise(r=>{$("dlgText").textContent=text;$("dlg").classList.add("open");const done=v=>{$("dlg").classList.remove("open");$("dlgYes").onclick=$("dlgNo").onclick=null;r(v)};$("dlgYes").onclick=()=>done(true);$("dlgNo").onclick=()=>done(false)})}
+function choose(text,opts,cur){return new Promise(r=>{$("chText").textContent=text;$("chBtns").innerHTML=opts.map(o=>`<button class="btn${o===cur?" primary":""}" data-v="${esc(o)}">${esc(o)}</button>`).join("");$("chDlg").classList.add("open");
+  const done=v=>{$("chDlg").classList.remove("open");r(v)};$("chBtns").querySelectorAll("button").forEach(b=>b.onclick=()=>done(b.dataset.v));$("chCancel").onclick=()=>done(null)})}
 function setSync(text,cls){const s=$("sync");s.textContent=text;s.className="sync "+(cls||"")}
 
 /* ---------- render ---------- */
@@ -730,7 +734,8 @@ function renderBoard(list){
 }
 async function moveStatus(id,st){
   const i=issues.find(x=>x.id===id);if(!i||i.status===st)return;
-  const o=Object.assign({},i,{status:st,actionOn:actionForStatus(st)});if(st==="Closed"&&!o.closedDate)o.closedDate=todayISO();
+  let act=actionForStatus(st);if(act===null){act=await choose(`Who does the rework for ${String(i.id).replace(/^VQA-\d{4}-/,"")} ${i.partDesc||""}?`,CHOICES.actionOn,i.actionOn||"Us");if(act===null){render();return}}
+  const o=Object.assign({},i,{status:st,actionOn:act});if(st==="Closed"&&!o.closedDate)o.closedDate=todayISO();
   const d=new Date();o.timeline=(String(o.timeline||"").trim()?String(o.timeline).trim()+"\n":"")+`${p2(d.getMonth()+1)}/${p2(d.getDate())} Status changed to ${st}`;
   const ok=await commit(()=>{const ix=issues.findIndex(x=>x.id===id);if(ix>=0)issues[ix]=o});
   render();toast(ok?`${id} moved to ${st}`:"Moved here, but not yet saved to Excel");
@@ -1013,7 +1018,8 @@ function openEditor(item){
   $("form").classList.toggle("collapsed",!isNew);
   renderThumbs();setupPhotoInputs();
   const upd=()=>{const tmp=readForm();renderSum(tmp);const r=rate(tmp),d=daysOpen(tmp);if($("f_defectRate"))$("f_defectRate").textContent=r==null?"—":Math.round(r*1000)/10+"%";if($("f_daysOpen"))$("f_daysOpen").textContent=d==null?"—":d};
-  $("form").oninput=e=>{if(e&&e.target&&(e.target.id==="f_status"||e.target.id==="s_status")&&$("f_actionOn")){$("f_actionOn").value=actionForStatus($("f_status").value)}upd()};upd();
+  $("form").oninput=e=>{if(e&&e.target&&(e.target.id==="f_status"||e.target.id==="s_status")&&$("f_actionOn")){const a=actionForStatus($("f_status").value);
+      if(a!==null)$("f_actionOn").value=a;else{$("form").classList.remove("collapsed");if($("moreBtn"))$("moreBtn").textContent="Hide details ▴";const fa=$("f_actionOn");fa.classList.add("pickme");fa.focus();setTimeout(()=>fa.classList.remove("pickme"),2500);toast("Waiting for rework – choose who does it in Action on")}}upd()};upd();
   if($("tlBtn")){$("tlBtn").onclick=()=>{const v=$("tlAdd").value.trim();if(!v)return;const d=new Date();const stamp=String(d.getMonth()+1).padStart(2,"0")+"/"+String(d.getDate()).padStart(2,"0");const ta=$("f_timeline");ta.value=(ta.value.trim()?ta.value.trim()+"\n":"")+stamp+" "+v;$("tlAdd").value="";
     const tl=$("form").querySelector(".tl");tl.innerHTML=ta.value.split("\n").filter(Boolean).map(l=>`<div>${esc(l)}</div>`).join("")};
   $("tlAdd").addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();$("tlBtn").click()}})}
@@ -1266,8 +1272,9 @@ function setupPhotoInputs(){
 }
 
 /* ---------- CA issue report slides (shared builder) ---------- */
-// Action on follows the status: Waiting for customer -> Customer, Waiting for supplier -> Supplier, Verifying / Waiting for rework -> Us, Closed -> (none)
-function actionForStatus(st){st=st||"";if(st==="Closed")return "";if(/customer/i.test(st))return "Customer";if(/supplier|replacement/i.test(st))return "Supplier";return "Us"}
+// Action on follows the status: Waiting for customer -> Customer, Waiting for supplier -> Supplier, Verifying -> Us, Closed -> (none); Waiting for rework -> asked (Us / Supplier / Customer)
+function actionForStatus(st){st=st||"";if(st==="Closed")return "";if(/rework/i.test(st))return null;   // rework: us, the supplier or the customer – you choose
+  if(/customer/i.test(st))return "Customer";if(/supplier|replacement/i.test(st))return "Supplier";return "Us"}
 function actionOf(i){const s=i.status||"";if(s==="Closed")return "";if(i.actionOn)return i.actionOn;if(s==="Waiting for customer")return "Customer";if(/supplier|replacement/i.test(s))return "Supplier";return "Us"}
 function trunc(s,n){s=String(s||"").replace(/\s+/g," ").trim();if(s.length<=n)return s;let c=s.slice(0,n-1);const sp=c.lastIndexOf(" ");if(sp>n*0.6)c=c.slice(0,sp);return c.replace(/[\s,;:.\-–]+$/,"")+"…"}
 function md(iso){if(!iso)return "";const m=String(iso).match(/^\d{4}-(\d{2})-(\d{2})$/);return m?m[1]+"/"+m[2]:iso}
