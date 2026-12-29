@@ -273,6 +273,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
       <details class="menu"><summary class="btn">Reports ▾</summary><div class="mlist right" role="menu">
         <button id="wrBtn" role="menuitem">Weekly report<small>PowerPoint + GVQA Excel</small></button>
         <button id="expBtn" role="menuitem">Export slides<small>CA issue report</small></button>
+        <button id="newPgBtn" role="menuitem">New issues – one page<small>1 slide: this week's new issues</small></button>
         <button id="txtBtn" role="menuitem">Text summary<small>one sentence per issue</small></button></div></details>
       <details class="menu"><summary class="btn" aria-label="More actions" title="More">⋯</summary><div class="mlist right" role="menu">
         <button id="reloadBtn" role="menuitem">Reload from Excel</button>
@@ -1143,6 +1144,8 @@ async function connect(h){
 $("pickBtn").onclick=async()=>{try{await connect(await window.showDirectoryPicker({mode:"readwrite"}))}catch(e){if(e.name!=="AbortError")toast("Couldn't open that folder.")}};
 $("reloadBtn").onclick=async()=>{if(pendingSave&&!(await ask("You have changes that aren't saved to Excel yet. Reload anyway and lose them?")))return;issues=await readExcel();pendingSave=false;$("retryBtn").classList.add("hidden");render();toast("Reloaded from Excel")};
 $("changeBtn").onclick=$("pickBtn").onclick;
+$("newPgBtn").onclick=async()=>{if(!issues.some(isNewWk)){toast(`No new issues this week (${wkShort(wkStartISO())} – ${wkShort(wkEndISO())}).`);return}
+  const ok=await exportDeck(issues.filter(isNewWk),{week:weekDefault(),summary:false,detail:false,newPage:true,tag:"NewIssues_"+todayISO()});if(ok)toast("New issues page downloaded")};
 $("teamBtn").onclick=async()=>{if(!fileH){toast("Connect to your tracker folder first.");return}const bu=(window.prompt("Team / BU name (shown on the issue slides and file names):",teamBU)||"").trim();if(!bu||bu===teamBU)return;
   const ok=await commit(()=>{teamBU=bu});$("buBadge").textContent=teamBU;toast(ok?`Team name set to ${bu}`:"Not saved to Excel yet")};
 (async()=>{
@@ -1241,6 +1244,32 @@ function addIssueSlides(pres,list,opts,assets){
   }
   function fitImg(s,p,x,y,w,h){const sc=Math.min(w/p.w,h/p.h);const iw=p.w*sc,ih=p.h*sc;s.addImage({data:p.data,x:x+(w-iw)/2,y:y+(h-ih)/2,w:iw,h:ih})}
 
+  /* one-page overview of this week's NEW issues: one card each (photo, severity, supplier, model, status, latest update) */
+  if(opts.newPage!==false){
+    const sevO={Critical:0,Major:1,Minor:2};const nw=list.filter(isNewWk).sort((a,b)=>(sevO[a.severity]??9)-(sevO[b.severity]??9)||String(a.id).localeCompare(String(b.id)));
+    const s=pres.addSlide();header(s,`${opts.week} new issues – one-page summary`);
+    const cnt=k=>nw.filter(i=>i.severity===k).length;
+    const K=[["New this week",nw.length,NAVY],["Critical",cnt("Critical"),RED],["Major",cnt("Major"),ORANGE],["Minor",cnt("Minor"),SUB],["Still open",nw.filter(isOpen).length,NAVY]];
+    K.forEach(([l,v,c],k)=>{const x=0.4+k*1.87;s.addShape(pres.shapes.RECTANGLE,{x,y:0.74,w:1.72,h:0.5,fill:{color:BOX},line:{color:BOX}});
+      tb(s,[{text:String(v)+"  ",options:{fontSize:16,bold:true,color:c}},{text:l,options:{fontSize:9.5,color:SUB}}],{x:x+0.1,y:0.74,w:1.6,h:0.5,valign:"middle"})});
+    if(!nw.length)tb(s,"No new issues this week.",{x:0.4,y:2.6,w:9.2,h:0.5,fontSize:16,color:SUB,align:"center"});
+    else{const n=nw.length,cols=n<=4?2:n<=9?3:n<=16?4:5,maxRows=n<=4?2:n<=9?3:4,shown=nw.slice(0,cols*maxRows),rows=Math.ceil(shown.length/cols);
+      const X0=0.4,Y0=1.36,W=9.2,H=4.05,g=0.1,cw=(W-g*(cols-1))/cols,ch=Math.min(1.9,(H-g*(rows-1))/rows),fs=cols>=5?6.5:cols===4?7.5:cols===3?8.5:10,pw=Math.min(ch*1.15,cw*0.38);
+      const TAG={Critical:["FCEBEB","791F1F","CR"],Major:["FAEEDA","633806","MA"],Minor:["EFEFEF","444444","MI"]};
+      shown.forEach((i,k)=>{const x=X0+(k%cols)*(cw+g),y=Y0+Math.floor(k/cols)*(ch+g);
+        s.addShape(pres.shapes.RECTANGLE,{x,y,w:cw,h:ch,fill:{color:"FFFFFF"},line:{color:LINE,width:0.75}});
+        const ph=(assets.photos[i.id]||[])[0];s.addShape(pres.shapes.RECTANGLE,{x:x+0.06,y:y+0.06,w:pw,h:ch-0.12,fill:{color:BOX},line:{color:BOX}});
+        if(ph)fitImg(s,ph,x+0.06,y+0.06,pw,ch-0.12);else tb(s,"No photo",{x:x+0.06,y:y+0.06,w:pw,h:ch-0.12,fontSize:7,color:SUB,align:"center",valign:"middle"});
+        const tg=TAG[i.severity],last=(statusLines(i,1)[0]||[]);const tx=x+pw+0.14,tw=cw-pw-0.2;
+        tb(s,[{text:String(i.id).replace(/^VQA-\d{4}-/,"")+"  ",options:{bold:true,color:NAVY}},{text:trunc(i.partDesc||i.partNo||"",cols>=4?24:34),options:{bold:true,color:INK}},
+          ...(tg?[{text:"  "+tg[2],options:{bold:true,color:tg[1],highlight:tg[0]}}]:[]),{text:"",options:{breakLine:true}},
+          {text:[i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.project,`found ${md(i.dateFound)}`].filter(Boolean).join(" · "),options:{color:SUB,breakLine:true}},
+          {text:i.status||"",options:{bold:true,color:isOpen(i)?ORANGE:"27500A",breakLine:true}},
+          {text:trunc(i.description||"",cols>=4?70:110),options:{color:INK,breakLine:!!last[1]}},
+          ...(last[1]?[{text:(last[0]?last[0]+" ":"")+trunc(last[1],cols>=4?70:110),options:{color:SUB,italic:true}}]:[])],
+          {x:tx,y:y+0.05,w:tw,h:ch-0.1,fontSize:fs,valign:"top",paraSpaceAfter:1.5,fit:"shrink"})});
+      if(nw.length>shown.length)tb(s,`+ ${nw.length-shown.length} more new issues – see the summary table`,{x:0.4,y:5.4,w:9.2,h:0.2,fontSize:8.5,color:SUB,align:"right"})}
+  }
   /* summary */
   if(opts.summary){
     const open=list.filter(isOpen);    const kp=["Total issues","MIL","VLRR","Open","Closed"];
