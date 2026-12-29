@@ -1284,14 +1284,17 @@ function addIssueSlides(pres,list,opts,assets){
   /* one-page overview of this week's NEW issues: one card each (photo, severity, supplier, model, status, latest update) */
   if(opts.newPage!==false){
     const sevO={Critical:0,Major:1,Minor:2};const nw=(opts.newList||list.filter(isNewWk)).slice().sort((a,b)=>(sevO[a.severity]??9)-(sevO[b.severity]??9)||String(a.id).localeCompare(String(b.id)));
-    const s=pres.addSlide();header(s,opts.newTitle||`${opts.week} new issues – one-page summary`);
+    const s=pres.addSlide();   // slim one-line header so the cards get the space
+    s.addShape(pres.shapes.RECTANGLE,{x:0,y:0,w:10,h:0.42,fill:{color:NAVY},line:{color:NAVY}});
+    tb(s,[{text:`${teamBU} issue report  `,options:{bold:true,fontSize:15,color:"FFFFFF"}},{text:"|  "+(opts.newTitle||`${opts.week} new issues – one-page summary`),options:{fontSize:11,color:"DCE6F2"}}],{x:0.4,y:0,w:7.4,h:0.42,valign:"middle"});
+    if(assets.logo){const b={x:8.1,y:0.05,w:1.5,h:0.32};const sc=Math.min(b.w/assets.logo.w,b.h/assets.logo.h);const w=assets.logo.w*sc,h=assets.logo.h*sc;s.addImage({data:assets.logo.data,x:b.x+b.w-w,y:b.y+(b.h-h)/2,w,h})}
     const cnt=k=>nw.filter(i=>i.severity===k).length;
     const K=[[opts.newList?"New issues":"New this week",nw.length,NAVY],["Critical",cnt("Critical"),RED],["Major",cnt("Major"),ORANGE],["Minor",cnt("Minor"),SUB],["Still open",nw.filter(isOpen).length,NAVY]];
-    K.forEach(([l,v,c],k)=>{const x=0.4+k*1.87;s.addShape(pres.shapes.RECTANGLE,{x,y:0.74,w:1.72,h:0.5,fill:{color:BOX},line:{color:BOX}});
-      tb(s,[{text:String(v)+"  ",options:{fontSize:16,bold:true,color:c}},{text:l,options:{fontSize:9.5,color:SUB}}],{x:x+0.1,y:0.74,w:1.6,h:0.5,valign:"middle"})});
+    K.forEach(([l,v,c],k)=>{const x=0.4+k*1.87;s.addShape(pres.shapes.RECTANGLE,{x,y:0.52,w:1.72,h:0.4,fill:{color:BOX},line:{color:BOX}});
+      tb(s,[{text:String(v)+"  ",options:{fontSize:15,bold:true,color:c}},{text:l,options:{fontSize:9.5,color:SUB}}],{x:x+0.1,y:0.52,w:1.6,h:0.4,valign:"middle"})});
     if(!nw.length)tb(s,opts.newList?"No issues match.":"No new issues this week.",{x:0.4,y:2.6,w:9.2,h:0.5,fontSize:16,color:SUB,align:"center"});
     else{const n=nw.length,cols=n<=4?2:n<=9?3:n<=16?4:5,maxRows=n<=4?2:n<=9?3:4,shown=nw.slice(0,cols*maxRows),rows=Math.ceil(shown.length/cols);
-      const X0=0.4,Y0=1.36,W=9.2,H=4.05,g=0.1,cw=(W-g*(cols-1))/cols,ch=Math.min(1.9,(H-g*(rows-1))/rows),fs=cols>=5?6.5:cols===4?7.5:cols===3?8.5:10,pw=Math.min(ch*1.15,cw*0.38);
+      const X0=0.4,Y0=1.02,W=9.2,H=4.42,g=0.1,cw=(W-g*(cols-1))/cols,ch=Math.min(2.15,(H-g*(rows-1))/rows),fs=cols>=5?6.5:cols===4?7.5:cols===3?8.5:10,pw=Math.min(ch*1.15,cw*0.38);
       const TAG={Critical:["FCEBEB","791F1F","CR"],Major:["FAEEDA","633806","MA"],Minor:["EFEFEF","444444","MI"]};
       shown.forEach((i,k)=>{const x=X0+(k%cols)*(cw+g),y=Y0+Math.floor(k/cols)*(ch+g);
         s.addShape(pres.shapes.RECTANGLE,{x,y,w:cw,h:ch,fill:{color:"FFFFFF"},line:{color:LINE,width:0.75}});
@@ -1313,7 +1316,7 @@ function addIssueSlides(pres,list,opts,assets){
           {text:F2.d,options:{color:INK,breakLine:!!F2.u}},
           ...(F2.u?[{text:F2.u,options:{color:SUB,italic:true}}]:[])],
           {x:tx,y:y+0.05,w:tw,h:th,fontSize:F2.f,valign:"top",paraSpaceAfter:1.5,fit:"shrink"})});
-      if(nw.length>shown.length)tb(s,`+ ${nw.length-shown.length} more new issues – see the summary table`,{x:0.4,y:5.4,w:9.2,h:0.2,fontSize:8.5,color:SUB,align:"right"})}
+      if(nw.length>shown.length)tb(s,`+ ${nw.length-shown.length} more new issues – see the summary table`,{x:0.4,y:5.45,w:9.2,h:0.2,fontSize:8.5,color:SUB,align:"right"})}
   }
   /* summary */
   if(opts.summary){
