@@ -1313,14 +1313,14 @@ function addIssueSlides(pres,list,opts,assets){
         if(ph)fitImg(s,ph,x+0.06,y+0.06,pw,ch-0.12);else tb(s,"No photo",{x:x+0.06,y:y+0.06,w:pw,h:ch-0.12,fontSize:7,color:SUB,align:"center",valign:"middle"});
         const tg=TAG[i.severity],nt=String(i.note||"").replace(/\s+/g," ").trim(),last=nt?["Note:",nt]:(statusLines(i,1)[0]||[]);const tx=x+pw+0.14,tw=cw-pw-0.2,th=ch-0.12;
         // fit the text inside the card: try smaller fonts, then shorter description / update, until the estimated lines fit
-        const head=String(i.id).replace(/^VQA-\d{4}-/,"")+"  "+trunc(i.partDesc||i.partNo||"",cols>=4?24:34)+(tg?"  "+tg[2]:"");
+        const head=trunc(i.partDesc||i.partNo||"",cols>=4?28:38)+(tg?"  "+tg[2]:"");
         const meta=[i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.customer,i.partNo].filter(Boolean).join(" · ");   // supplier · customer · P/N
         const fitCard=()=>{for(const lim of [160,120,90,65,45,30])for(let f=fs;f>=6;f-=0.5){const cpl=Math.max(8,Math.floor(tw*72/(f*0.56)));
             const d=trunc(i.description||"",lim),u=last[1]?(last[0]?last[0]+" ":"")+trunc(last[1],lim):"";
             const paras=[[head,1.05],[meta,1],[i.status||"",1],[d,1],...(u?[[u,1]]:[])];const lines=paras.reduce((a,[t,w])=>a+Math.max(1,Math.ceil(t.length*w/cpl)),0);
             if(lines*f*1.2/72+paras.length*1.5/72<=th)return {f,d,u}}return {f:6,d:trunc(i.description||"",25),u:""}};
         const F2=fitCard();
-        tb(s,[{text:String(i.id).replace(/^VQA-\d{4}-/,"")+"  ",options:{bold:true,color:NAVY}},{text:trunc(i.partDesc||i.partNo||"",cols>=4?24:34),options:{bold:true,color:INK}},
+        tb(s,[{text:trunc(i.partDesc||i.partNo||"",cols>=4?28:38),options:{bold:true,color:NAVY}},
           ...(tg?[{text:"  "+tg[2],options:{bold:true,color:tg[1],highlight:tg[0]}}]:[]),{text:"",options:{breakLine:true}},
           {text:meta,options:{color:SUB,breakLine:true}},
           {text:i.status||"",options:{bold:true,color:isOpen(i)?ORANGE:"27500A",breakLine:true}},
