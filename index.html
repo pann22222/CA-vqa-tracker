@@ -330,6 +330,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:14px" id="npSev"></div>
   <div class="np-l">Status</div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npSt" value="all"> Open and closed</label><label><input type="radio" name="npSt" value="open"> Only still open</label></div>
+  <div class="np-l">Layout</div>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npLay" value="status"> By status (like the board)</label><label><input type="radio" name="npLay" value="grid"> Grid (bigger photos + issue text)</label></div>
   <div id="npRes" aria-live="polite" aria-atomic="true" class="np-res"></div>
   <div class="row"><button class="btn" id="npCancel">Cancel</button><button class="btn primary" id="npGo">Download summary</button></div>
 </div></div>
@@ -1166,6 +1168,7 @@ function openNewPage(){
   const sevs=["Critical","Major","Minor"],sel=new Set(pref.sev||sevs);
   $("npD0").value=wkStartISO();$("npD1").value=wkEndISO();
   document.querySelectorAll('input[name=npSt]').forEach(r=>r.checked=r.value===(pref.st||"all"));
+  document.querySelectorAll('input[name=npLay]').forEach(r=>r.checked=r.value===(pref.lay||"status"));
   const range=()=>[$("npD0").value,$("npD1").value];
   const inR=i=>{const [a,b]=range();return !!i.dateFound&&(!a||i.dateFound>=a)&&(!b||i.dateFound<=b)};
   const pick=()=>{const only=document.querySelector('input[name=npSt]:checked').value==="open";const chosen=sevs.filter(k=>$("npS_"+k)&&$("npS_"+k).checked);
@@ -1181,12 +1184,12 @@ function openNewPage(){
   ["npD0","npD1"].forEach(id=>$(id).onchange=draw);document.querySelectorAll('input[name=npSt]').forEach(r=>r.onchange=draw);
   $("npCancel").onclick=()=>$("npDlg").classList.remove("open");
   $("npGo").onclick=async()=>{const [a,b]=range();const L=pick();if(!L.length||(a&&b&&a>b)){count();return}
-    lsSet("vqaNewPage",JSON.stringify({sev:[...sel],st:document.querySelector('input[name=npSt]:checked').value}));
+    const lay=document.querySelector('input[name=npLay]:checked').value;lsSet("vqaNewPage",JSON.stringify({sev:[...sel],st:document.querySelector('input[name=npSt]:checked').value,lay}));
     const isWk=a===wkStartISO()&&b===wkEndISO();const title=isWk?`${weekDefault()} new issues – summary`:`New issues ${md(a)} – ${md(b)} – summary`;
     const days=Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5)+1,shift=x=>{const t=new Date(x+"T12:00");t.setDate(t.getDate()-days);return isoOf(t)};
     const pa=shift(a),pb=shift(b),only=document.querySelector('input[name=npSt]:checked').value==="open",chosen=["Critical","Major","Minor"].filter(k=>$("npS_"+k).checked);
     const prevCount=issues.filter(i=>i.dateFound&&i.dateFound>=pa&&i.dateFound<=pb&&(chosen.includes(i.severity)||(!["Critical","Major","Minor"].includes(i.severity)&&chosen.length===3))).length;
-    $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,prevCount,prevLabel:isWk?"last week":"previous period",tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
+    $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,newLayout:lay,prevCount,prevLabel:isWk?"last week":"previous period",tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
     if(ok){$("npDlg").classList.remove("open");toast("Summary downloaded")}};
   draw();$("npDlg").classList.add("open")}
 $("teamBtn").onclick=async()=>{if(!fileH){toast("Connect to your tracker folder first.");return}const bu=(window.prompt("Team / BU name (shown on the issue slides and file names):",teamBU)||"").trim();if(!bu||bu===teamBU)return;
@@ -1312,8 +1315,28 @@ function addIssueSlides(pres,list,opts,assets){
     const bw=[4.1,2.475,2.475];let bx=0.4;
     K.forEach(([runs],k)=>{s.addShape(pres.shapes.RECTANGLE,{x:bx,y:0.52,w:bw[k],h:0.4,fill:{color:BOX},line:{color:BOX}});tb(s,runs,{x:bx+0.12,y:0.52,w:bw[k]-0.2,h:0.4,valign:"middle"});bx+=bw[k]+0.075});
     if(!nw.length)tb(s,opts.newList?"No issues match.":"No new issues this week.",{x:0.4,y:2.6,w:9.2,h:0.5,fontSize:16,color:SUB,align:"center"});
+    // legend for the severity tags
+    if(nw.length)tb(s,[{text:"CR",options:{bold:true,color:"791F1F",highlight:"FCEBEB"}},{text:" = Critical    ",options:{color:SUB}},{text:"MA",options:{bold:true,color:"633806",highlight:"FAEEDA"}},{text:" = Major    ",options:{color:SUB}},{text:"MI",options:{bold:true,color:"444444",highlight:"EFEFEF"}},{text:" = Minor",options:{color:SUB}}],{x:0.4,y:5.4,w:4,h:0.2,fontSize:8});
+    if(nw.length&&opts.newLayout!=="grid"){   // by status: one column per status, like the board
+      const order=[...new Set(["Verifying",...CHOICES.status.filter(x=>x!=="Closed"),...nw.map(i=>i.status||""),"Closed"])].filter(st=>nw.some(i=>(i.status||"")===st));
+      const nc=order.length,g=0.1,cw=(9.2-g*(nc-1))/nc,Y0=1.02,H=4.33,TAG={Critical:["FCEBEB","791F1F","CR"],Major:["FAEEDA","633806","MA"],Minor:["EFEFEF","444444","MI"]};
+      order.forEach((st,ci)=>{const L=nw.filter(i=>(i.status||"")===st),x=0.4+ci*(cw+g);
+        s.addShape(pres.shapes.RECTANGLE,{x,y:Y0,w:cw,h:H,fill:{color:"EEF1F5"},line:{color:"EEF1F5"}});
+        tb(s,[{text:st||"No status",options:{bold:true,color:st==="Closed"?"27500A":INK}},{text:"   "+L.length,options:{bold:true,color:SUB}}],{x:x+0.08,y:Y0+0.04,w:cw-0.16,h:0.24,fontSize:9.5,valign:"middle"});
+        const top=Y0+0.32,k=L.length,cg=0.06,chh=Math.min(1.05,(H-0.36-cg*(k-1))/k);
+        L.forEach((i,r)=>{const y=top+r*(chh+cg),cx=x+0.05,cww=cw-0.1;s.addShape(pres.shapes.RECTANGLE,{x:cx,y,w:cww,h:chh,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
+          const pw=Math.min(chh-0.08,cww*0.32),ph=(assets.photos[i.id]||[])[0];
+          if(ph)fitImg(s,ph,cx+0.04,y+0.04,pw,chh-0.08);else{s.addShape(pres.shapes.RECTANGLE,{x:cx+0.04,y:y+0.04,w:pw,h:chh-0.08,fill:{color:BOX},line:{color:BOX}})}
+          const tg=TAG[i.severity],nt=String(i.note||"").replace(/\s+/g," ").trim(),lu=nt||((statusLines(i,1)[0]||[])[1]||"");
+          const meta=[i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.customer,i.partNo].filter(Boolean).join(" · ");
+          const tw=cww-pw-0.14,th=chh-0.06;let f=8.5,lim=90;
+          for(;;){const cpl=Math.max(8,Math.floor(tw*72/(f*0.56)));const L2=[trunc(i.partDesc||i.partNo||"",40)+"  MA",meta,trunc(lu,lim)].filter(Boolean);
+            const lines=L2.reduce((a,t)=>a+Math.max(1,Math.ceil(t.length/cpl)),0);if(lines*f*1.2/72+L2.length*1.5/72<=th||f<=5.5&&lim<=20)break;if(f>6)f-=0.5;else lim-=10}
+          tb(s,[{text:trunc(i.partDesc||i.partNo||"",40),options:{bold:true,color:NAVY}},...(tg?[{text:"  "+tg[2],options:{bold:true,color:tg[1],highlight:tg[0]}}]:[]),{text:"",options:{breakLine:true}},
+            {text:meta,options:{color:SUB,breakLine:!!lu}},...(lu?[{text:(nt?"Note: ":"")+trunc(lu,lim),options:{color:SUB,italic:true}}]:[])],
+            {x:cx+pw+0.1,y:y+0.03,w:tw,h:th,fontSize:f,valign:"top",paraSpaceAfter:1,fit:"shrink"})})})}
     else{const n=nw.length,cols=n<=4?2:n<=9?3:n<=16?4:5,maxRows=n<=4?2:n<=9?3:4,shown=nw.slice(0,cols*maxRows),rows=Math.ceil(shown.length/cols);
-      const X0=0.4,Y0=1.02,W=9.2,H=4.42,g=0.1,cw=(W-g*(cols-1))/cols,ch=Math.min(2.15,(H-g*(rows-1))/rows),fs=cols>=5?6.5:cols===4?7.5:cols===3?8.5:10,pw=Math.min(ch*1.15,cw*0.38);
+      const X0=0.4,Y0=1.02,W=9.2,H=4.33,g=0.1,cw=(W-g*(cols-1))/cols,ch=Math.min(2.15,(H-g*(rows-1))/rows),fs=cols>=5?6.5:cols===4?7.5:cols===3?8.5:10,pw=Math.min(ch*1.15,cw*0.38);
       const TAG={Critical:["FCEBEB","791F1F","CR"],Major:["FAEEDA","633806","MA"],Minor:["EFEFEF","444444","MI"]};
       shown.forEach((i,k)=>{const x=X0+(k%cols)*(cw+g),y=Y0+Math.floor(k/cols)*(ch+g);
         s.addShape(pres.shapes.RECTANGLE,{x,y,w:cw,h:ch,fill:{color:"FFFFFF"},line:{color:LINE,width:0.75}});
@@ -1335,7 +1358,7 @@ function addIssueSlides(pres,list,opts,assets){
           {text:F2.d,options:{color:INK,breakLine:!!F2.u}},
           ...(F2.u?[{text:F2.u,options:{color:SUB,italic:true}}]:[])],
           {x:tx,y:y+0.05,w:tw,h:th,fontSize:F2.f,valign:"top",paraSpaceAfter:1.5,fit:"shrink"})});
-      if(nw.length>shown.length)tb(s,`+ ${nw.length-shown.length} more new issues – see the summary table`,{x:0.4,y:5.45,w:9.2,h:0.2,fontSize:8.5,color:SUB,align:"right"})}
+      if(nw.length>shown.length)tb(s,`+ ${nw.length-shown.length} more new issues – see the summary table`,{x:4.6,y:5.4,w:5,h:0.2,fontSize:8.5,color:SUB,align:"right"})}
   }
   /* summary */
   if(opts.summary){
