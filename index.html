@@ -31,6 +31,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){.btn.primary{color:#0d1620}}
 .btn.danger{color:var(--danger)}
+.bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer}.menu>summary::-webkit-details-marker{display:none}
 .mlist{position:absolute;top:calc(100% + 6px);left:0;z-index:9;background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:6px;min-width:220px;display:flex;flex-direction:column}
 .mlist.right{left:auto;right:0}.mlist button{border:0;background:none;text-align:left;padding:8px 10px;border-radius:7px;cursor:pointer;font-size:14px;color:var(--ink);display:flex;flex-direction:column;align-items:flex-start;width:100%}.mlist button:hover{background:var(--bg)}.mlist small{font-size:12px;color:var(--sub)}
@@ -258,7 +259,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div id="app" class="hidden">
   <header>
     <div>
-      <h1>VQA material issue tracker</h1>
+      <h1>VQA material issue tracker <span class="bubadge" id="buBadge"></span></h1>
       <div id="sync" class="sync">Not connected</div>
     </div>
     <div class="actions">
@@ -270,7 +271,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
         <button id="txtBtn" role="menuitem">Text summary<small>one sentence per issue</small></button></div></details>
       <details class="menu"><summary class="btn" aria-label="More actions" title="More">⋯</summary><div class="mlist right" role="menu">
         <button id="reloadBtn" role="menuitem">Reload from Excel</button>
-        <button id="changeBtn" role="menuitem">Change folder</button></div></details>
+        <button id="changeBtn" role="menuitem">Change folder</button>
+        <button id="teamBtn" role="menuitem">Team name (BU)</button></div></details>
     </div>
   </header>
 
@@ -348,7 +350,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
 </div></div>
 <div class="dialog" id="wrDlg"><div class="box" style="max-width:720px;max-height:92vh;overflow:auto">
   <h3 style="margin:0 0 4px;font-size:16px">Weekly report</h3>
-  <p class="days" style="margin:0 0 12px">Makes one PowerPoint: NPI &amp; MP summary, IQC status, JS stock slides and the CA issue slides. Files are read from your computer only.</p>
+  <p class="days" style="margin:0 0 12px">Makes one PowerPoint: NPI &amp; MP summary, IQC status, JS stock slides and the issue slides. Files are read from your computer only.</p>
   <div style="display:flex;gap:10px;align-items:center;justify-content:space-between;margin-bottom:10px"><div id="wrSetMsg" style="font-size:13px"></div><button class="btn small" id="wrSetBtn">Settings</button></div><input type="file" id="wrSetIn" accept=".json,application/json" class="hidden">
   <div class="wrgrid">
     <label>Report week<input id="wrWeek" type="number" min="1" max="53"></label>
@@ -362,14 +364,14 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div class="wrfold"><span>IQC reports folder</span><span id="wrDir_iqc"></span><button class="btn small" data-pick="iqc">Choose…</button></div>
   <div class="wrfold"><span>JS stock folder</span><span id="wrDir_js"></span><button class="btn small" data-pick="js">Choose…</button></div>
   <div class="wrfold"><span>GVQA Excel folder <span class="days">(optional)</span></span><span id="wrDir_gvqa"></span><button class="btn small" data-pick="gvqa">Choose…</button></div>
-  <p class="days" style="margin:2px 0 12px">IQC: pick the folder that holds the weekly folders (for example "WK 47"), or the week folder itself. JS: pick the folder with the JS_Week files. GVQA: the folder with the weekly GVQA Excel files (name with "GVQA" and "WKxx") – last week's file is copied to this week and the CA parts are filled; the month column is the average of this month's weekly files in the same folder. All are remembered.</p>
+  <p class="days" style="margin:2px 0 12px">IQC: pick the folder that holds the weekly folders (for example "WK 47"), or the week folder itself. JS: pick the folder with the JS_Week files. GVQA: the folder with the weekly GVQA Excel files (name with "GVQA" and "WKxx") – last week's file is copied to this week and your BU's parts are filled; the month column is the average of this month's weekly files in the same folder. All are remembered.</p>
   <div class="wrgrid">
     <label><span id="wrNpi2Lbl">NPI 2 reject lots this week</span><input id="wrNpi2" type="number" min="0" placeholder="auto: from the IQC file"></label>
     <label>Line VLRR (%)<input id="wrVlrr" type="number" min="0" step="any" value="0"></label>
     <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
     <label style="grid-column:span 3">Main NG lot reason <span class="days">(for the GVQA LRR summary)</span><input id="wrNgReason" type="text" value="cosmetic"></label>
   </div>
-  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the CA issue slides (issues found or closed this week) after the 4 slides</label>
+  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the issue slides (issues found or closed this week) after the 4 slides</label>
   <p class="err" id="wrErr" style="margin:0 0 10px"></p>
   <div class="row"><button class="btn" id="wrClose">Close</button><button class="btn" id="wrGoX">Fill GVQA Excel</button><button class="btn primary" id="wrGo">Make PowerPoint</button></div>
   <div id="wrOut" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
@@ -1026,6 +1028,10 @@ async function findWorkbook(dir){
   return null;
 }
 let headers=[], extras=[];
+let teamBU="CA";   // team / BU name, from the "Settings" sheet of the tracker Excel (old files without it = CA)
+function readTeamSettings(){const ws=wbOrig&&wbOrig.Sheets["Settings"];if(!ws){teamBU="CA";return}
+  const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});const r=rows.find(x=>/^(BU|team)/i.test(String(x[0]).trim()));teamBU=(r&&String(r[1]).trim())||"CA"}
+function settingsSheet(){const ws=XLSX.utils.aoa_to_sheet([["Setting","Value"],["BU name",teamBU]]);ws["!cols"]=[{wch:16},{wch:24}];return ws}
 const labelOf=k=>FIELDS.find(f=>f[0]===k)[1];
 const NEWF=["actionOn","timeline","note"];
 const active=f=>f[0]==="id"||!headers.length||headers.includes(f[1])||NEWF.includes(f[0]);
@@ -1041,7 +1047,7 @@ async function readExcel(){
     hd.forEach((h,ci)=>{const f=FIELDS.find(x=>x[1]===String(h).trim());if(!f||!(f[0] in CHOICES))return;const vals=[];
       for(let r=1;r<aoa.length;r++){const v=String(aoa[r][ci]??"").trim();if(!v)break;vals.push(v)}if(vals.length)CHOICES[f[0]]=vals})}
   CHOICES.status=[...new Set(CHOICES.status.filter(v=>v!=="New").map(v=>STATUS_MERGE[v]||v))];   // "New" is no longer used (new issues start as Verifying)
-  tasks=readTasks();
+  tasks=readTasks();readTeamSettings();
   const rows=XLSX.utils.sheet_to_json(ws,{defval:""});
   return rows.map(r=>{const o={};FIELDS.forEach(([k,label,t])=>{if(t==="calc")return;let v=r[label];if(t==="date")v=toISO(v);else if(t==="number")v=(v===""||v==null)?"":+v;else v=v instanceof Date?toISO(v):String(v??"").trim();o[k]=v});
     if(STATUS_MERGE[o.status])o.status=STATUS_MERGE[o.status];   // old names become "Waiting for supplier" (saved that way next time)
@@ -1083,8 +1089,9 @@ async function writeExcel(){
       const bh=await b.getFileHandle(f.name.replace(/\.xlsx$/i,"")+"_backup_"+st+".xlsx",{create:true});const w=await bh.createWritable();await w.write(await f.arrayBuffer());await w.close();backedUp=true}catch(e){}}
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,buildSheet([...issues].sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9))),"VQA Issues");   // rows: Critical, then Major, then Minor (same order as before inside each)
-  (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues"&&n!=="Tasks").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
+  (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues"&&n!=="Tasks"&&n!=="Settings").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
   if(tasks.length||(wbOrig&&wbOrig.Sheets["Tasks"]))XLSX.utils.book_append_sheet(wb,tasksSheet(),"Tasks");
+  XLSX.utils.book_append_sheet(wb,settingsSheet(),"Settings");
   const buf=XLSX.write(wb,{bookType:"xlsx",type:"array",cellDates:true});
   const w=await fileH.createWritable();await w.write(buf);await w.close();
   loadedMod=(await fileH.getFile()).lastModified;
@@ -1097,19 +1104,32 @@ async function commit(changeFn){
   catch(e){console.error(e);pendingSave=true;setSync("Not saved: close the Excel file if it's open, then press Retry save","warn");$("retryBtn").classList.remove("hidden");return false}
 }
 $("retryBtn").onclick=()=>commit(()=>{});
+// new team: an empty tracker Excel with the usual columns, dropdown lists (Choices) and the team name (Settings)
+const CHOICES0=JSON.parse(JSON.stringify(CHOICES));   // the built-in lists, before any team's Choices sheet is read
+async function createTracker(dir,bu){const wb=XLSX.utils.book_new();const CH=CHOICES0;
+  const ws=XLSX.utils.aoa_to_sheet([[...FIELDS.filter(f=>f[2]!=="calc").map(f=>f[1]),PHOTO_COL]]);ws["!cols"]=FIELDS.filter(f=>f[2]!=="calc").map(()=>({wch:16}));XLSX.utils.book_append_sheet(wb,ws,"VQA Issues");
+  const ch=FIELDS.filter(f=>f[0] in CH),n=Math.max(...ch.map(f=>CH[f[0]].length));const aoa=[ch.map(f=>f[1])];for(let r=0;r<n;r++)aoa.push(ch.map(f=>CH[f[0]][r]||""));
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(aoa),"Choices");teamBU=bu;XLSX.utils.book_append_sheet(wb,settingsSheet(),"Settings");
+  const name=`VQA_Tracker_${bu.replace(/[^A-Za-z0-9_-]/g,"")||"Team"}.xlsx`;const fh=await dir.getFileHandle(name,{create:true});const w=await fh.createWritable();
+  await w.write(XLSX.write(wb,{bookType:"xlsx",type:"array"}));await w.close();toast(`Created ${name}`)}
 async function connect(h){
   if(await h.queryPermission({mode:"readwrite"})!=="granted"&&await h.requestPermission({mode:"readwrite"})!=="granted"){toast("Permission is needed to read and save the Excel file.");return}
   const found=await findWorkbook(h);
-  if(!found){toast(`"${h.name}" doesn't have the tracker Excel. Pick the folder that contains the Excel file (with a "VQA Issues" sheet), under OneDrive in the left panel.`);return}
+  if(!found){
+    if(!(await ask(`"${h.name}" doesn't have a tracker Excel yet. Create a new, empty tracker in this folder? (For a new team. If your team already has one, press Cancel and pick that folder instead.)`))){toast("Pick the folder that contains your team's tracker Excel.");return}
+    const bu=(window.prompt("Team / BU name for this tracker (shown on slides, e.g. CS):","")||"").trim();if(!bu){toast("No team name – nothing created.");return}
+    await createTracker(h,bu);return connect(h)}
   const fh=found[1];h=found[0];
   dirH=h;fileH=fh;photosH=await h.getDirectoryHandle("photos",{create:true});backedUp=false;urlCache.clear();
   issues=await readExcel();await remember(h);
   $("connectBox").classList.add("hidden");$("app").classList.remove("hidden");
-  setSync(`Connected to ${h.name} / ${fh.name}`,"ok");render();
+  setSync(`Connected to ${h.name} / ${fh.name}`,"ok");$("buBadge").textContent=teamBU;render();
 }
 $("pickBtn").onclick=async()=>{try{await connect(await window.showDirectoryPicker({mode:"readwrite"}))}catch(e){if(e.name!=="AbortError")toast("Couldn't open that folder.")}};
 $("reloadBtn").onclick=async()=>{if(pendingSave&&!(await ask("You have changes that aren't saved to Excel yet. Reload anyway and lose them?")))return;issues=await readExcel();pendingSave=false;$("retryBtn").classList.add("hidden");render();toast("Reloaded from Excel")};
 $("changeBtn").onclick=$("pickBtn").onclick;
+$("teamBtn").onclick=async()=>{if(!fileH){toast("Connect to your tracker folder first.");return}const bu=(window.prompt("Team / BU name (shown on the issue slides and file names):",teamBU)||"").trim();if(!bu||bu===teamBU)return;
+  const ok=await commit(()=>{teamBU=bu});$("buBadge").textContent=teamBU;toast(ok?`Team name set to ${bu}`:"Not saved to Excel yet")};
 (async()=>{
   if(!supported){$("pickBtn").classList.add("hidden");$("unsup").classList.remove("hidden");return}
   const h=await recall();
@@ -1190,7 +1210,7 @@ const inWeekSet=i=>isNewWk(i)||closedThisWeek(i);
 // Closed = MIL + those closed; Total issues = MIL + VLRR; MIL = IQC reject lots. Without MIL, MIL / Closed / Total stay blank.
 function issueKpis(mil){const W=issues.filter(inWeekSet),v=W.length,o=W.filter(isOpen).length,c=v-o,nw=W.filter(isNewWk).length,m=(mil===""||mil==null||!Number.isFinite(+mil))?null:+mil;
   const k={"Total issues":m===null?"":m+v,"MIL":m===null?"":m,"VLRR":v,"Open":o,"Closed":m===null?"":m+c};Object.defineProperty(k,"closedWk",{value:c});Object.defineProperty(k,"newWk",{value:nw});return k}
-function buildDeck(PG,list,opts,assets){const pres=new PG();pres.layout="LAYOUT_16x9";pres.title="CA issue report "+opts.week;addIssueSlides(pres,list,opts,assets);return pres}
+function buildDeck(PG,list,opts,assets){const pres=new PG();pres.layout="LAYOUT_16x9";pres.title=`${teamBU} issue report `+opts.week;addIssueSlides(pres,list,opts,assets);return pres}
 function addIssueSlides(pres,list,opts,assets){
   list=list.filter(inWeekSet);   // summary table and detail slides: this week's issues (found or closed this week)
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",RED="A32D2D",F="Calibri";
@@ -1199,7 +1219,7 @@ function addIssueSlides(pres,list,opts,assets){
   const today=todayISO();
   function header(s,sub){
     s.addShape(pres.shapes.RECTANGLE,{x:0,y:0,w:10,h:0.62,fill:{color:NAVY},line:{color:NAVY}});
-    tb(s,"CA issue report",{x:0.4,y:0.04,w:6.5,h:0.36,fontSize:20,bold:true,color:"FFFFFF"});
+    tb(s,`${teamBU} issue report`,{x:0.4,y:0.04,w:6.5,h:0.36,fontSize:20,bold:true,color:"FFFFFF"});
     tb(s,sub,{x:0.4,y:0.38,w:6.5,h:0.2,fontSize:10,color:"DCE6F2"});
     if(assets.logo){const b={x:7.9,y:0.08,w:1.7,h:0.46};const sc=Math.min(b.w/assets.logo.w,b.h/assets.logo.h);const w=assets.logo.w*sc,h=assets.logo.h*sc;
       s.addImage({data:assets.logo.data,x:b.x+b.w-w,y:b.y+(b.h-h)/2,w,h})}
@@ -1283,7 +1303,7 @@ async function exportDeck(list,opts){
   if(typeof PptxGenJS==="undefined"){toast("PowerPoint maker didn't load. Reopen the page.");return false}
   const pres=buildDeck(PptxGenJS,list,opts,await loadAssets(list));
   const buf=await pptxClean(await pres.write({outputType:"arraybuffer"}));
-  const name=`CA_Issue_Report_${opts.week.replace(/[^A-Za-z0-9_-]/g,"")}_${opts.tag||todayISO()}.pptx`;
+  const name=`${String(teamBU).replace(/[^A-Za-z0-9_-]/g,"")||"VQA"}_Issue_Report_${opts.week.replace(/[^A-Za-z0-9_-]/g,"")}_${opts.tag||todayISO()}.pptx`;
   try{
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));
     const el=document.createElement("a");el.href=url;el.download=name;document.body.appendChild(el);el.click();el.remove();setTimeout(()=>URL.revokeObjectURL(url),10000);
