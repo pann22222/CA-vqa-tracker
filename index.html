@@ -1245,7 +1245,7 @@ function addFocusSlide(pres,nw,opts,assets){
   // number row
   const diff=nw.length-prev,dTxt=diff>0?`▲ +${diff}`:diff<0?`▼ ${diff}`:"= same",dCol=diff>0?RED:diff<0?GREEN:SUB,pl=step===7?wkLbl(sh(b,7)):"previous period";
   // boxes: new this week · still open from before this week · closed this week · all still open now · Critical / Major new this week
-  const wkW=step===7,carry=issues.filter(i=>flt(i)&&i.dateFound&&i.dateFound<a&&(isOpen(i)||(i.closedDate&&i.closedDate>=a))).length,allOpen=issues.filter(i=>flt(i)&&isOpen(i)).length;
+  const wkW=step===7,carry=issues.filter(i=>flt(i)&&!(i.dateFound&&i.dateFound>=a)&&(isOpen(i)||(i.closedDate&&i.closedDate>=a))).length,allOpen=issues.filter(i=>flt(i)&&isOpen(i)).length;
   const lab=t=>({text:t,options:{fontSize:9,color:SUB}}),num=(v,c)=>({text:v+"  ",options:{fontSize:15,bold:true,color:c}});
   const K=[[num(nw.length,NAVY),lab(wkW?"New this week  ":"New  "),{text:`${dTxt} vs ${pl}`,options:{fontSize:9,bold:true,color:dCol}},{text:"     |     ",options:{fontSize:9,color:"C3CAD4"}},{text:carry+" ",options:{fontSize:10.5,bold:true,color:SUB}},{text:wkW?"open from last week":"open from before",options:{fontSize:8,color:SUB}}],
     [num(closedN,GREEN),lab(wkW?"Closed this week":"Closed")],
