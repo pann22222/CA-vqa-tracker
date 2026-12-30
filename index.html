@@ -1283,8 +1283,8 @@ function addFocusSlide(pres,nw,opts,assets){
     const op=isOpen(i),dd=i.dateFound?dayDiff(i.dateFound,op?todayISO():(i.closedDate||todayISO())):null;
     const stl=op?[{text:i.status||"No status",options:{bold:true,color:ORANGE}},{text:`${i.actionOn?" · Action on: "+i.actionOn:""}${dd!=null?` · ${dd} day${dd===1?"":"s"} open`:""}`,options:{color:SUB}}]
       :[{text:"Closed"+(i.closedDate?" "+md(i.closedDate):""),options:{bold:true,color:GREEN}},{text:dd!=null?` · ${dd} day${dd===1?"":"s"} to close`:"",options:{color:SUB}}];
-    const lt=statusLines(i,1)[0],latest=lt?(lt[0]?lt[0]+" ":"")+lt[1]:"",nx=op&&i.nextStep?String(i.nextStep).replace(/\s+/g," ").trim()+(i.nextDue?` (by ${md(i.nextDue)})`:""):"";
-    const desc=String(i.description||"").replace(/\s+/g," ").trim()||String(i.note||"").replace(/\s+/g," ").trim();
+    const lt=statusLines(i,1)[0],latest=lt?(lt[0]?lt[0]+" ":"")+lt[1]:"",d0=String(i.description||"").replace(/\s+/g," ").trim(),nt0=String(i.note||"").replace(/\s+/g," ").trim();
+    const desc=d0||nt0,nx=d0?nt0:"";   // last line = the issue's Note (skipped when the Note is already shown as the defect)
     // fit the text: smaller font first, then a narrower photo, then shorten Defect, and only last shorten Latest / Next
     const base=n<=2?10:n<=4?8.5:7.5,stTxt=stl.map(r2=>r2.text).join("");
     const tries=(()=>{const T=[];const fs=[];for(let f=base;f>=6-1e-9;f-=0.5)fs.push(+f.toFixed(1));
@@ -1293,7 +1293,7 @@ function addFocusSlide(pres,nw,opts,assets){
       for(const ll of [300,220,160,110,70])T.push({pf:0.55,f:6,dl:40,ll});return T})();
     let pick=tries[tries.length-1];
     for(const t of tries){const pw0=Math.min(cw*(n===1?0.4:0.36),ch*1.4)*t.pf,tw0=cw-pw0-0.25-0.3,cpl=Math.max(10,Math.floor(tw0*72/(t.f*0.46)));
-      const P=[[trunc(i.partDesc||i.partNo||"",40),t.f+1],[meta,t.f-0.5],[stTxt,t.f],[desc&&"Defect: "+trunc(desc,t.dl),t.f],[latest&&"Latest: "+trunc(latest,t.ll),t.f],[nx&&"Next: "+trunc(nx,t.ll),t.f]].filter(x=>x[0]);
+      const P=[[trunc(i.partDesc||i.partNo||"",40),t.f+1],[meta,t.f-0.5],[stTxt,t.f],[desc&&"Defect: "+trunc(desc,t.dl),t.f],[latest&&"Latest: "+trunc(latest,t.ll),t.f],[nx&&"Note: "+trunc(nx,t.ll),t.f]].filter(x=>x[0]);
       const hgt=P.reduce((a2,[tx2,fz])=>a2+Math.max(1,Math.ceil(tx2.length*(fz/t.f)/cpl))*fz*1.2/72+2/72,0);if(hgt<=ch-0.12){pick=t;break}}
     const f=pick.f,pw=Math.min(cw*(n===1?0.4:0.36),ch*1.4)*pick.pf,ph=(assets.photos[i.id]||[])[0];
     s.addShape(pres.shapes.RECTANGLE,{x:x+0.09,y:y+0.06,w:pw,h:ch-0.12,fill:{color:BOX},line:{color:BOX}});
@@ -1303,7 +1303,7 @@ function addFocusSlide(pres,nw,opts,assets){
     const tx=x+0.09+pw+0.1,tw=cw-pw-0.25,th=ch-0.1;
     const ln=(lbl,t,lim)=>t?[{text:lbl+" ",options:{bold:true,color:SUB,breakLine:false}},{text:trunc(t,lim),options:{color:INK,breakLine:true}}]:[];
     const runs=[{text:trunc(i.partDesc||i.partNo||"",40),options:{bold:true,color:NAVY,fontSize:f+1,breakLine:true}},{text:meta,options:{color:SUB,fontSize:f-0.5,breakLine:true}},
-      ...stl.map((r2,j)=>({text:r2.text,options:Object.assign({},r2.options,{breakLine:j===stl.length-1})})),...ln("Defect:",desc,pick.dl),...ln("Latest:",latest,pick.ll),...ln("Next:",nx,pick.ll)];
+      ...stl.map((r2,j)=>({text:r2.text,options:Object.assign({},r2.options,{breakLine:j===stl.length-1})})),...ln("Defect:",desc,pick.dl),...ln("Latest:",latest,pick.ll),...ln("Note:",nx,pick.ll)];
     if(runs.length&&runs[runs.length-1].options.breakLine)runs[runs.length-1].options.breakLine=false;
     tb(s,runs,{x:tx,y:y+0.05,w:tw-0.3,h:th,fontSize:f,valign:"top",paraSpaceAfter:2,fit:"shrink"})});
   if(crma.length>6)tb(s,`+ ${crma.length-6} more Critical / Major – see the summary table`,{x:0.4,y:Y0+H-0.18,w:CW,h:0.18,fontSize:8.5,color:SUB,align:"right"});
