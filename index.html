@@ -1282,24 +1282,31 @@ function addFocusSlide(pres,nw,opts,assets){
   show.forEach((i,k)=>{const r=Math.floor(k/cols),inRow=r===rws-1?n-cols*(rws-1):cols,c=k%cols,cw=(CW-g*(inRow-1))/inRow,x=0.4+c*(cw+g),y=Y0+r*(ch+g),T=TAG[i.severity];
     s.addShape(pres.shapes.RECTANGLE,{x,y,w:cw,h:ch,fill:{color:"FFFFFF"},line:{color:LINE,width:0.75}});
     s.addShape(pres.shapes.RECTANGLE,{x,y,w:0.04,h:ch,fill:{color:i.severity==="Critical"?RED:"BA7517"},line:{color:i.severity==="Critical"?RED:"BA7517"}});
-    const pw=Math.min(cw*(n===1?0.4:0.36),ch*1.4),ph=(assets.photos[i.id]||[])[0];
-    s.addShape(pres.shapes.RECTANGLE,{x:x+0.09,y:y+0.06,w:pw,h:ch-0.12,fill:{color:BOX},line:{color:BOX}});
-    if(ph){const sc=Math.min(pw/ph.w,(ch-0.12)/ph.h),iw=ph.w*sc,ih=ph.h*sc;s.addImage({data:ph.data,x:x+0.09+(pw-iw)/2,y:y+0.06+(ch-0.12-ih)/2,w:iw,h:ih})}
-    else tb(s,"No photo",{x:x+0.09,y:y+0.06,w:pw,h:ch-0.12,fontSize:7,color:SUB,align:"center",valign:"middle"});
-    s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:x+cw-0.38,y:y+0.06,w:0.32,h:0.18,rectRadius:0.03,fill:{color:T[0]},line:{color:T[0]}});tb(s,T[2],{x:x+cw-0.38,y:y+0.06,w:0.32,h:0.18,fontSize:7.5,bold:true,color:T[1],align:"center",valign:"middle"});
     const meta=[i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.customer,i.partNo,i.dateFound?"found "+md(i.dateFound):""].filter(Boolean).join(" · ");
     const op=isOpen(i),dd=i.dateFound?dayDiff(i.dateFound,op?todayISO():(i.closedDate||todayISO())):null;
     const stl=op?[{text:i.status||"No status",options:{bold:true,color:ORANGE}},{text:`${i.actionOn?" · Action on: "+i.actionOn:""}${dd!=null?` · ${dd} day${dd===1?"":"s"} open`:""}`,options:{color:SUB}}]
       :[{text:"Closed"+(i.closedDate?" "+md(i.closedDate):""),options:{bold:true,color:GREEN}},{text:dd!=null?` · ${dd} day${dd===1?"":"s"} to close`:"",options:{color:SUB}}];
     const lt=statusLines(i,1)[0],latest=lt?(lt[0]?lt[0]+" ":"")+lt[1]:"",nx=op&&i.nextStep?String(i.nextStep).replace(/\s+/g," ").trim()+(i.nextDue?` (by ${md(i.nextDue)})`:""):"";
     const desc=String(i.description||"").replace(/\s+/g," ").trim()||String(i.note||"").replace(/\s+/g," ").trim();
-    const tx=x+0.09+pw+0.1,tw=cw-pw-0.25,th=ch-0.1,base=n<=2?10:n<=4?8.5:7.5;
-    let f=base,lim=n<=2?260:n<=4?140:90;
-    for(;;){const cpl=Math.max(10,Math.floor(tw*72/(f*0.55)));const P=[trunc(i.partDesc||i.partNo||"",40),meta,"x".repeat(45),desc&&"Defect: "+trunc(desc,lim),latest&&"Latest: "+trunc(latest,lim),nx&&"Next: "+trunc(nx,lim)].filter(Boolean);
-      const L=P.reduce((a2,t)=>a2+Math.max(1,Math.ceil(t.length/cpl)),0);if(L*f*1.22/72+P.length*2/72<=th||(f<=6&&lim<=30))break;if(f>base-1.5&&f>6)f-=0.5;else lim-=15}
-    const ln=(lbl,t)=>t?[{text:lbl+" ",options:{bold:true,color:SUB,breakLine:false}},{text:trunc(t,lim),options:{color:INK,breakLine:true}}]:[];
+    // fit the text: smaller font first, then a narrower photo, then shorten Defect, and only last shorten Latest / Next
+    const base=n<=2?10:n<=4?8.5:7.5,stTxt=stl.map(r2=>r2.text).join("");
+    const tries=(()=>{const T=[];const fs=[];for(let f=base;f>=6-1e-9;f-=0.5)fs.push(+f.toFixed(1));
+      for(const pf of [1,0.75,0.55])for(const f of fs)T.push({pf,f,dl:9999,ll:9999});
+      for(const dl of [160,110,70,40])T.push({pf:0.55,f:6,dl,ll:9999});
+      for(const ll of [300,220,160,110,70])T.push({pf:0.55,f:6,dl:40,ll});return T})();
+    let pick=tries[tries.length-1];
+    for(const t of tries){const pw0=Math.min(cw*(n===1?0.4:0.36),ch*1.4)*t.pf,tw0=cw-pw0-0.25-0.3,cpl=Math.max(10,Math.floor(tw0*72/(t.f*0.46)));
+      const P=[[trunc(i.partDesc||i.partNo||"",40),t.f+1],[meta,t.f-0.5],[stTxt,t.f],[desc&&"Defect: "+trunc(desc,t.dl),t.f],[latest&&"Latest: "+trunc(latest,t.ll),t.f],[nx&&"Next: "+trunc(nx,t.ll),t.f]].filter(x=>x[0]);
+      const hgt=P.reduce((a2,[tx2,fz])=>a2+Math.max(1,Math.ceil(tx2.length*(fz/t.f)/cpl))*fz*1.2/72+2/72,0);if(hgt<=ch-0.12){pick=t;break}}
+    const f=pick.f,pw=Math.min(cw*(n===1?0.4:0.36),ch*1.4)*pick.pf,ph=(assets.photos[i.id]||[])[0];
+    s.addShape(pres.shapes.RECTANGLE,{x:x+0.09,y:y+0.06,w:pw,h:ch-0.12,fill:{color:BOX},line:{color:BOX}});
+    if(ph){const sc=Math.min(pw/ph.w,(ch-0.12)/ph.h),iw=ph.w*sc,ih=ph.h*sc;s.addImage({data:ph.data,x:x+0.09+(pw-iw)/2,y:y+0.06+(ch-0.12-ih)/2,w:iw,h:ih})}
+    else tb(s,"No photo",{x:x+0.09,y:y+0.06,w:pw,h:ch-0.12,fontSize:7,color:SUB,align:"center",valign:"middle"});
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:x+cw-0.38,y:y+0.06,w:0.32,h:0.18,rectRadius:0.03,fill:{color:T[0]},line:{color:T[0]}});tb(s,T[2],{x:x+cw-0.38,y:y+0.06,w:0.32,h:0.18,fontSize:7.5,bold:true,color:T[1],align:"center",valign:"middle"});
+    const tx=x+0.09+pw+0.1,tw=cw-pw-0.25,th=ch-0.1;
+    const ln=(lbl,t,lim)=>t?[{text:lbl+" ",options:{bold:true,color:SUB,breakLine:false}},{text:trunc(t,lim),options:{color:INK,breakLine:true}}]:[];
     const runs=[{text:trunc(i.partDesc||i.partNo||"",40),options:{bold:true,color:NAVY,fontSize:f+1,breakLine:true}},{text:meta,options:{color:SUB,fontSize:f-0.5,breakLine:true}},
-      ...stl.map((r2,j)=>({text:r2.text,options:Object.assign({},r2.options,{breakLine:j===stl.length-1})})),...ln("Defect:",desc),...ln("Latest:",latest),...ln("Next:",nx)];
+      ...stl.map((r2,j)=>({text:r2.text,options:Object.assign({},r2.options,{breakLine:j===stl.length-1})})),...ln("Defect:",desc,pick.dl),...ln("Latest:",latest,pick.ll),...ln("Next:",nx,pick.ll)];
     if(runs.length&&runs[runs.length-1].options.breakLine)runs[runs.length-1].options.breakLine=false;
     tb(s,runs,{x:tx,y:y+0.05,w:tw-0.3,h:th,fontSize:f,valign:"top",paraSpaceAfter:2,fit:"shrink"})});
   if(crma.length>6)tb(s,`+ ${crma.length-6} more Critical / Major – see the summary table`,{x:0.4,y:Y0+H-0.18,w:CW,h:0.18,fontSize:8.5,color:SUB,align:"right"});
