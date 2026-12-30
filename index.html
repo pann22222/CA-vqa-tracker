@@ -31,6 +31,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .btn.primary{background:var(--accent);border-color:var(--accent);color:#fff}
 @media (prefers-color-scheme: dark){.btn.primary{color:#0d1620}}
 .btn.danger{color:var(--danger)}
+.wrsl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 14px;font-size:14px}
 .pickme{outline:3px solid #f0a020;outline-offset:2px}
 .np-l{font-size:13px;font-weight:600;margin:0 0 6px}#npDlg input[type=date]{border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:var(--card)}.np-res{background:#e6f1fb;color:#0c447c;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
 .bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
@@ -277,7 +278,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
       <button class="btn hidden" id="retryBtn" style="color:var(--danger)">Retry save</button>
       <details class="menu"><summary class="btn">Reports ▾</summary><div class="mlist right" role="menu">
         <button id="wrBtn" role="menuitem">Weekly report<small>PowerPoint + GVQA Excel</small></button>
-        <button id="expBtn" role="menuitem">Export slides<small>CA issue report</small></button>
+        <button id="expBtn" role="menuitem" class="hidden">Export slides<small>issue report</small></button>
         <button id="newPgBtn" role="menuitem">New issues – one page<small>1 slide: this week's new issues</small></button>
         <button id="txtBtn" role="menuitem">Text summary<small>one sentence per issue</small></button></div></details>
       <details class="menu"><summary class="btn" aria-label="More actions" title="More">⋯</summary><div class="mlist right" role="menu">
@@ -397,7 +398,15 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
     <label style="grid-column:span 3">Main NG lot reason <span class="days">(for the GVQA LRR summary)</span><input id="wrNgReason" type="text" value="cosmetic"></label>
   </div>
-  <label style="display:block;font-size:14px;margin:4px 0 12px"><input type="checkbox" id="wrIssues" checked> Add the issue slides (issues found or closed this week) after the 4 slides</label>
+  <div style="margin:4px 0 12px"><div style="font-size:13px;font-weight:600;margin-bottom:6px">Slides to include</div>
+    <div class="wrsl" id="wrSlides">
+      <label><input type="checkbox" data-sl="s1"> NPI &amp; MP summary</label>
+      <label><input type="checkbox" data-sl="iqc"> IQC status</label>
+      <label><input type="checkbox" data-sl="js"> JS stock</label>
+      <label><input type="checkbox" data-sl="newPage"> Issue summary (one page)</label>
+      <label><input type="checkbox" data-sl="summary"> Issue table</label>
+      <label><input type="checkbox" data-sl="detail"> Issue detail slides</label>
+    </div></div>
   <p class="err" id="wrErr" style="margin:0 0 10px"></p>
   <div class="row"><button class="btn" id="wrClose">Close</button><button class="btn" id="wrGoX">Fill GVQA Excel</button><button class="btn primary" id="wrGo">Make PowerPoint</button></div>
   <div id="wrOut" class="hidden" style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
@@ -2214,9 +2223,11 @@ function wrBuild(inp){
   let summary=`NPI Performance: 1. ${cpS} 2. ${a19S}\nMP Performance: 1. ${qS} 2. ${jsS}`;
   /* ---- deck ---- */
   const pres=new PptxGenJS();pres.layout="LAYOUT_16x9";pres.title=`${S.site} Weekly Report WK${week}`;
-  const s1=buildSlide1(pres,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS,jsNum:jsr?jsr.gv:null,cpNote,qNote},S);
+  const SL=Object.assign({s1:true,iqc:true,js:true,newPage:true,summary:true,detail:true},inp.slides||{});
+  const scratch=new PptxGenJS();scratch.layout="LAYOUT_16x9";   // slide 1 is always worked out (for the GVQA Excel); it goes into the deck only when ticked
+  const s1=buildSlide1(SL.s1?pres:scratch,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS,jsNum:jsr?jsr.gv:null,cpNote,qNote},S);
   summary=`NPI Performance: 1. ${s1.results.cp[1]} 2. ${a19S}\nMP Performance: 1. ${s1.results.quality[1]} 2. ${jsS}`;
-  {const slide=pres.addSlide();wrHeader(slide,pres,S,`IQC Status – Week ${week}`);
+  if(SL.iqc){const slide=pres.addSlide();wrHeader(slide,pres,S,`IQC Status – Week ${week}`);
     if(!iq||!iq.picture)wrMissing(slide,"IQC charts were not made - see the check list.");
     else{slide.addImage({data:iq.picture.url,x:wi(0.17),y:wi(WR_HEAD_H+0.1),w:wi(13.0),h:wi(13.0*iq.picture.h/iq.picture.w)});
       if(iq.ca!==null){const head=`*${S.site} LRR for this week was ${pyFixed(iq.ca,2)}%.`;const runs=[{text:head,options:{color:W_DARK}}];
@@ -2224,10 +2235,10 @@ function wrBuild(inp){
         slide.addText(runs,{x:wi(0.4),y:wi(6.95),w:wi(12.5),h:wi(0.45),fontFace:"Calibri",fontSize:wf(14),margin:0,valign:"top",isTextBox:true,objectName:"CA LRR note"})}
       slide.addNotes(`${S.site} LRR - WK${iq.week}\n`+iq.lines.join("\n"))}}
   const buList=bus(S.js);
-  buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${week}`);
+  if(SL.js)buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${week}`);
     const pic=jsr&&jsr.pictures[bu];if(!pic){wrMissing(slide,`JS picture for ${bu} was not made - see the check list.`);return}
     slide.addImage({data:pic.url,x:wi((13.333-12.9)/2),y:wi(WR_HEAD_H+0.08),w:wi(12.9),h:wi(12.9*pic.h/pic.w)});slide.addNotes(jsr.paragraphs[bu]||"")});
-  if(inp.issueList&&inp.issueList.length){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,summary:true,detail:true,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
+  if(inp.issueList&&inp.issueList.length&&(SL.newPage||SL.summary||SL.detail)){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,newPage:SL.newPage,summary:SL.summary,detail:SL.detail,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
@@ -2253,6 +2264,7 @@ async function wrRenderFolders(){
     const b=el.querySelector("[data-allow]");if(b)b.onclick=async()=>{try{await h.requestPermission({mode:"read"})}catch(e){}wrRenderFolders()}}
 }
 async function wrOpen(){
+  {let sl={};try{sl=JSON.parse(localStorage.getItem("vqaWrSlides")||"{}")||{}}catch(e){}document.querySelectorAll("#wrSlides [data-sl]").forEach(c=>c.checked=sl[c.dataset.sl]!==false)}
   $("wrErr").textContent="";$("wrOut").classList.add("hidden");$("wrDlg").classList.add("open");
   const w=isoWeek();if(!$("wrWeek").value)$("wrWeek").value=w;
   try{wrS=await wrLoadSettings()}catch(e){wrS=null;$("wrErr").textContent=e.message}
@@ -2502,9 +2514,11 @@ async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Exc
     const jsWeek=jsIn||(wks.length?(upTo.length?Math.max(...upTo):Math.max(...wks)):week);   // newest JS file up to the report week
     const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const prev=wrPrevWeek(wks,jsWeek);if(prev!==null)pick.push(newest(byW[prev]))}
     const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
-    let issueList=null,issueAssets=null;if(mode==="ppt"&&$("wrIssues").checked){issueList=issues.slice().sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
+    const SL={};document.querySelectorAll("#wrSlides [data-sl]").forEach(c=>SL[c.dataset.sl]=c.checked);lsSet("vqaWrSlides",JSON.stringify(SL));
+    if(mode==="ppt"&&!Object.values(SL).some(Boolean)){err("Tick at least one slide.");return}
+    let issueList=null,issueAssets=null;if(mode==="ppt"&&(SL.newPage||SL.summary||SL.detail)){issueList=issues.slice().sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
-      showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,ngReason:$("wrNgReason").value,issueList,issueAssets,today:new Date()});
+      showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,ngReason:$("wrNgReason").value,issueList,issueAssets,slides:SL,today:new Date()});
     let name="";if(mode==="ppt"){const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
     if(mode==="xlsx"){try{const g=await gvqaRun(wrDir.gvqa,week,r.gvqa);
