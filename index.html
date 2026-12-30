@@ -336,8 +336,6 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div style="display:flex;gap:6px 16px;flex-wrap:wrap;margin-bottom:12px;font-size:14px" id="npCus"></div>
   <div class="np-l">Status</div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npSt" value="all"> Open and closed</label><label><input type="radio" name="npSt" value="open"> Only still open</label></div>
-  <div class="np-l">Layout</div>
-  <div style="display:flex;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npLay" value="focus"> Focus on Critical / Major (numbers + chart on top)</label><label><input type="radio" name="npLay" value="status"> By status (like the board)</label><label><input type="radio" name="npLay" value="grid"> Grid (bigger photos + issue text)</label></div>
   <div id="npRes" aria-live="polite" aria-atomic="true" class="np-res"></div>
   <div class="row"><button class="btn" id="npCancel">Cancel</button><button class="btn primary" id="npGo">Download summary</button></div>
 </div></div>
@@ -1197,7 +1195,6 @@ function openNewPage(){
   const cusOf=i=>String(i.customer||"").trim()||"(No customer)",cusOff=new Set();   // customers unticked in this window (all ticked when it opens)
   $("npD0").value=wkStartISO();$("npD1").value=wkEndISO();
   document.querySelectorAll('input[name=npSt]').forEach(r=>r.checked=r.value===(pref.st||"all"));
-  document.querySelectorAll('input[name=npLay]').forEach(r=>r.checked=r.value===(pref.lay||"focus"));
   const range=()=>[$("npD0").value,$("npD1").value];
   const inR=i=>{const [a,b]=range();return !!i.dateFound&&(!a||i.dateFound>=a)&&(!b||i.dateFound<=b)};
   const pick=()=>{const only=document.querySelector('input[name=npSt]:checked').value==="open";const chosen=sevs.filter(k=>$("npS_"+k)&&$("npS_"+k).checked);
@@ -1209,15 +1206,15 @@ function openNewPage(){
     if($("npCusAll"))$("npCusAll").onclick=()=>{cusOff.clear();draw()};
     $("npSev").innerHTML=sevs.map(k=>`<label><input type="checkbox" id="npS_${k}"${sel.has(k)?" checked":""}> ${k} <span class="days">(${base.filter(i=>i.severity===k).length})</span></label>`).join("");
     sevs.forEach(k=>$("npS_"+k).onchange=e=>{e.target.checked?sel.add(k):sel.delete(k);count()});count()};
-  const count=()=>{const [a,b]=range();const n=pick().length,per=n<=4?2:n<=9?3:n<=16?4:5;
-    $("npRes").textContent=a&&b&&a>b?"The From date is after the To date.":n?`${n} issue${n===1?"":"s"} on the page · ${per} cards per row${n>20?" · first 20 shown":""}`:"No issues match – change the dates or tick a severity"};
+  const count=()=>{const [a,b]=range();const L0=pick(),n=L0.length,cm=L0.filter(i=>i.severity==="Critical"||i.severity==="Major").length;
+    $("npRes").textContent=a&&b&&a>b?"The From date is after the To date.":n?`${n} issue${n===1?"":"s"} on the page · ${cm} Critical / Major with details`:"No issues match – change the dates or tick a severity"};
   const q={wk:()=>[wkStartISO(),wkEndISO()],lwk:()=>{const sh=d=>{const x=new Date(d+"T12:00");x.setDate(x.getDate()-7);return isoOf(x)};return [sh(wkStartISO()),sh(wkEndISO())]},
     mo:()=>{const d=new Date();return [isoOf(new Date(d.getFullYear(),d.getMonth(),1,12)),isoOf(new Date(d.getFullYear(),d.getMonth()+1,0,12))]}};
   document.querySelectorAll("[data-npq]").forEach(b=>b.onclick=()=>{const [a,c]=q[b.dataset.npq]();$("npD0").value=a;$("npD1").value=c;draw()});
   ["npD0","npD1"].forEach(id=>$(id).onchange=draw);document.querySelectorAll('input[name=npSt]').forEach(r=>r.onchange=draw);
   $("npCancel").onclick=()=>$("npDlg").classList.remove("open");
   $("npGo").onclick=async()=>{const [a,b]=range();const L=pick();if(!L.length||(a&&b&&a>b)){count();return}
-    const lay=document.querySelector('input[name=npLay]:checked').value;lsSet("vqaNewPage",JSON.stringify({sev:[...sel],st:document.querySelector('input[name=npSt]:checked').value,lay}));
+    const lay="focus";lsSet("vqaNewPage",JSON.stringify({sev:[...sel],st:document.querySelector('input[name=npSt]:checked').value}));
     const isWk=a===wkStartISO()&&b===wkEndISO();const title=isWk?`${weekDefault()} new issues – summary`:`New issues ${md(a)} – ${md(b)} – summary`;
     const days=Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5)+1,shift=x=>{const t=new Date(x+"T12:00");t.setDate(t.getDate()-days);return isoOf(t)};
     const pa=shift(a),pb=shift(b),only=document.querySelector('input[name=npSt]:checked').value==="open",chosen=["Critical","Major","Minor"].filter(k=>$("npS_"+k).checked);
@@ -2441,7 +2438,7 @@ function wrBuild(inp){
   if(SL.js)buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${week}`);
     const pic=jsr&&jsr.pictures[bu];if(!pic){wrMissing(slide,`JS picture for ${bu} was not made - see the check list.`);return}
     slide.addImage({data:pic.url,x:wi((13.333-12.9)/2),y:wi(WR_HEAD_H+0.08),w:wi(12.9),h:wi(12.9*pic.h/pic.w)});slide.addNotes(jsr.paragraphs[bu]||"")});
-  if(inp.issueList&&inp.issueList.length&&(SL.newPage||SL.summary||SL.detail)){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,newPage:SL.newPage,newLayout:(()=>{try{return JSON.parse(localStorage.getItem("vqaNewPage")||"{}").lay}catch(e){}})()||"focus",summary:SL.summary,detail:SL.detail,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
+  if(inp.issueList&&inp.issueList.length&&(SL.newPage||SL.summary||SL.detail)){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,newPage:SL.newPage,newLayout:"focus",summary:SL.summary,detail:SL.detail,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
