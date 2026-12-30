@@ -1238,7 +1238,8 @@ function addFocusSlide(pres,nw,opts,assets){
   if(assets.logo){const bb={x:8.1,y:0.05,w:1.5,h:0.32};const sc=Math.min(bb.w/assets.logo.w,bb.h/assets.logo.h);const w=assets.logo.w*sc,h=assets.logo.h*sc;s.addImage({data:assets.logo.data,x:bb.x+bb.w-w,y:bb.y+(bb.h-h)/2,w,h})}
   // 6 periods for the chart (this one last)
   const per=[];for(let k=5;k>=0;k--){const pa=sh(a,k*step),pb=sh(b,k*step),inP=d=>!!d&&d>=pa&&d<=pb;
-    per.push({label:step===7?wkLbl(pb):md(pa),found:issues.filter(i=>flt(i)&&inP(i.dateFound)).length,closed:issues.filter(i=>flt(i)&&!isOpen(i)&&inP(i.closedDate)).length})}
+    const fd=issues.filter(i=>flt(i)&&inP(i.dateFound));
+    per.push({label:step===7?wkLbl(pb):md(pa),found:fd.length,closed:issues.filter(i=>flt(i)&&!isOpen(i)&&inP(i.closedDate)).length,fClosed:fd.filter(i=>!isOpen(i)).length,fOpen:fd.filter(isOpen).length})}
   const prev=step===7||opts.prevCount==null?per[4].found:opts.prevCount,closedN=per[5].closed;
   const crma=nw.filter(i=>i.severity==="Critical"||i.severity==="Major").sort((x,y)=>(SEV_RANK[x.severity]??9)-(SEV_RANK[y.severity]??9)||(isOpen(y)-isOpen(x))||String(y.dateFound).localeCompare(String(x.dateFound)));
   const minors=nw.filter(i=>!(i.severity==="Critical"||i.severity==="Major")).sort((x,y)=>(isOpen(y)-isOpen(x))||String(y.dateFound).localeCompare(String(x.dateFound)));
@@ -1256,13 +1257,18 @@ function addFocusSlide(pres,nw,opts,assets){
   // chart
   const PY=0.95,PH=1.22;
   s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:PY,w:5.65,h:PH,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
-  tb(s,[{text:`Found vs closed – last 6 ${step===7?"weeks":"periods"}   `,options:{bold:true,color:NAVY,fontSize:9.5}},{text:"■ ",options:{color:"85B7EB",fontSize:9}},{text:"Found  ",options:{color:SUB,fontSize:8.5}},{text:"■ ",options:{color:"1D9E75",fontSize:9}},{text:"Closed",options:{color:SUB,fontSize:8.5}}],{x:0.52,y:PY+0.04,w:5.4,h:0.2,valign:"middle"});
-  const mx=Math.max(1,...per.map(w=>Math.max(w.found,w.closed))),labels=per.map(w=>w.label);
-  s.addShape(pres.shapes.RECTANGLE,{x:0.45+5.55*5/6+0.02,y:PY+0.25,w:5.55/6-0.06,h:PH-0.3,fill:{color:"EEF4FB"},line:{color:"EEF4FB"}});   // highlight this week
-  s.addChart(pres.charts.BAR,[{name:"Found",labels,values:per.map(w=>w.found)},{name:"Closed",labels,values:per.map(w=>w.closed)}],
-    {x:0.45,y:PY+0.23,w:5.55,h:PH-0.26,barDir:"col",barGrouping:"clustered",barGapWidthPct:80,chartColors:["85B7EB","1D9E75"],showLegend:false,showValue:true,dataLabelPosition:"outEnd",
-     dataLabelFontSize:8,dataLabelColor:INK,dataLabelFontFace:"Calibri",catAxisLabelFontSize:8,catAxisLabelColor:SUB,catAxisLabelFontFace:"Calibri",valAxisHidden:true,valAxisMinVal:0,valAxisMaxVal:Math.ceil(mx*1.3),
-     valGridLine:{style:"none"},catGridLine:{style:"none"},catAxisLineColor:"B3B3B3"});
+  // chart: one bar per week = issues found that week, split into closed (green) and still open (orange), total on top
+  const GC="1D9E75",OC="F0A04B";
+  tb(s,[{text:`Issues found – last 6 ${step===7?"weeks":"periods"}   `,options:{bold:true,color:NAVY,fontSize:9.5}},{text:"■ ",options:{color:GC,fontSize:9}},{text:"Closed  ",options:{color:SUB,fontSize:8.5}},{text:"■ ",options:{color:OC,fontSize:9}},{text:"Still open",options:{color:SUB,fontSize:8.5}}],{x:0.52,y:PY+0.04,w:5.4,h:0.2,valign:"middle"});
+  const mx=Math.max(1,...per.map(w=>w.found)),cx0=0.55,cwid=5.35,slot=cwid/per.length,bwid=Math.min(0.5,slot*0.5),base=PY+PH-0.22,top=PY+0.42,hU=(base-top)/mx;
+  per.forEach((w,k)=>{const x=cx0+k*slot,bx2=x+(slot-bwid)/2,last=k===per.length-1;
+    if(last)s.addShape(pres.shapes.RECTANGLE,{x:x+0.03,y:PY+0.25,w:slot-0.06,h:PH-0.28,fill:{color:"EEF4FB"},line:{color:"EEF4FB"}});
+    const hc=w.fClosed*hU,ho=w.fOpen*hU;
+    if(hc>0){s.addShape(pres.shapes.RECTANGLE,{x:bx2,y:base-hc,w:bwid,h:hc,fill:{color:GC},line:{color:GC}});if(hc>=0.13)tb(s,String(w.fClosed),{x:bx2,y:base-hc,w:bwid,h:hc,fontSize:7.5,bold:true,color:"FFFFFF",align:"center",valign:"middle"})}
+    if(ho>0){s.addShape(pres.shapes.RECTANGLE,{x:bx2,y:base-hc-ho,w:bwid,h:ho,fill:{color:OC},line:{color:OC}});if(ho>=0.13)tb(s,String(w.fOpen),{x:bx2,y:base-hc-ho,w:bwid,h:ho,fontSize:7.5,bold:true,color:"412402",align:"center",valign:"middle"})}
+    tb(s,String(w.found),{x,y:base-hc-ho-0.17,w:slot,h:0.16,fontSize:8.5,bold:true,color:INK,align:"center",valign:"bottom"});
+    tb(s,w.label,{x,y:base+0.03,w:slot,h:0.16,fontSize:8,color:last?NAVY:SUB,bold:last,align:"center",valign:"top"})});
+  s.addShape(pres.shapes.LINE,{x:cx0,y:base,w:cwid,h:0,line:{color:"B3B3B3",width:0.75}});
   // severity
   const rows=["Critical","Major","Minor"].map(k=>({k,n:nw.filter(i=>i.severity===k),T:TAG[k]})),none=nw.filter(i=>!TAG[i.severity]);if(none.length)rows.push({k:"No severity",n:none,T:null});
   s.addShape(pres.shapes.RECTANGLE,{x:6.12,y:PY,w:3.48,h:PH,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
