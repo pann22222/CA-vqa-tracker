@@ -332,6 +332,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-npq="wk">This week</button><button class="btn small" data-npq="lwk">Last week</button><button class="btn small" data-npq="mo">This month</button></div>
   <div class="np-l">Severity</div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:12px;font-size:14px" id="npSev"></div>
+  <div class="np-l">Customer</div>
+  <div style="display:flex;gap:6px 16px;flex-wrap:wrap;margin-bottom:12px;font-size:14px" id="npCus"></div>
   <div class="np-l">Status</div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npSt" value="all"> Open and closed</label><label><input type="radio" name="npSt" value="open"> Only still open</label></div>
   <div class="np-l">Layout</div>
@@ -1192,14 +1194,19 @@ $("newPgBtn").onclick=()=>openNewPage();
 function openNewPage(){
   let pref={};try{pref=JSON.parse(localStorage.getItem("vqaNewPage")||"{}")||{}}catch(e){}
   const sevs=["Critical","Major","Minor"],sel=new Set(pref.sev||sevs);
+  const cusOf=i=>String(i.customer||"").trim()||"(No customer)",cusOff=new Set();   // customers unticked in this window (all ticked when it opens)
   $("npD0").value=wkStartISO();$("npD1").value=wkEndISO();
   document.querySelectorAll('input[name=npSt]').forEach(r=>r.checked=r.value===(pref.st||"all"));
   document.querySelectorAll('input[name=npLay]').forEach(r=>r.checked=r.value===(pref.lay||"status"));
   const range=()=>[$("npD0").value,$("npD1").value];
   const inR=i=>{const [a,b]=range();return !!i.dateFound&&(!a||i.dateFound>=a)&&(!b||i.dateFound<=b)};
   const pick=()=>{const only=document.querySelector('input[name=npSt]:checked').value==="open";const chosen=sevs.filter(k=>$("npS_"+k)&&$("npS_"+k).checked);
-    return issues.filter(i=>inR(i)&&(!only||isOpen(i))&&(chosen.includes(i.severity)||(!sevs.includes(i.severity)&&chosen.length===3)))};
-  const draw=()=>{const only=document.querySelector('input[name=npSt]:checked')?.value==="open";const base=issues.filter(i=>inR(i)&&(!only||isOpen(i)));
+    return issues.filter(i=>inR(i)&&!cusOff.has(cusOf(i))&&(!only||isOpen(i))&&(chosen.includes(i.severity)||(!sevs.includes(i.severity)&&chosen.length===3)))};
+  const draw=()=>{const only=document.querySelector('input[name=npSt]:checked')?.value==="open";const all=issues.filter(i=>inR(i)&&(!only||isOpen(i))),base=all.filter(i=>!cusOff.has(cusOf(i)));
+    const cl=[...new Set(all.map(cusOf))].sort((a,b)=>(a==="(No customer)")-(b==="(No customer)")||a.localeCompare(b));
+    $("npCus").innerHTML=cl.length?cl.map((c,k)=>`<label><input type="checkbox" data-npc="${k}"${cusOff.has(c)?"":" checked"}> ${esc(c)} <span class="days">(${all.filter(i=>cusOf(i)===c).length})</span></label>`).join("")+(cl.length>1?`<button class="btn small" id="npCusAll" type="button">All</button>`:""):`<span class="days">No issues in these dates</span>`;
+    document.querySelectorAll("[data-npc]").forEach(b=>b.onchange=()=>{const c=cl[+b.dataset.npc];b.checked?cusOff.delete(c):cusOff.add(c);draw()});
+    if($("npCusAll"))$("npCusAll").onclick=()=>{cusOff.clear();draw()};
     $("npSev").innerHTML=sevs.map(k=>`<label><input type="checkbox" id="npS_${k}"${sel.has(k)?" checked":""}> ${k} <span class="days">(${base.filter(i=>i.severity===k).length})</span></label>`).join("");
     sevs.forEach(k=>$("npS_"+k).onchange=e=>{e.target.checked?sel.add(k):sel.delete(k);count()});count()};
   const count=()=>{const [a,b]=range();const n=pick().length,per=n<=4?2:n<=9?3:n<=16?4:5;
@@ -1214,8 +1221,8 @@ function openNewPage(){
     const isWk=a===wkStartISO()&&b===wkEndISO();const title=isWk?`${weekDefault()} new issues – summary`:`New issues ${md(a)} – ${md(b)} – summary`;
     const days=Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5)+1,shift=x=>{const t=new Date(x+"T12:00");t.setDate(t.getDate()-days);return isoOf(t)};
     const pa=shift(a),pb=shift(b),only=document.querySelector('input[name=npSt]:checked').value==="open",chosen=["Critical","Major","Minor"].filter(k=>$("npS_"+k).checked);
-    const prevCount=issues.filter(i=>i.dateFound&&i.dateFound>=pa&&i.dateFound<=pb&&(chosen.includes(i.severity)||(!["Critical","Major","Minor"].includes(i.severity)&&chosen.length===3))).length;
-    $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,newLayout:lay,prevCount,prevLabel:isWk?"last week":"previous period",tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
+    const prevCount=issues.filter(i=>i.dateFound&&i.dateFound>=pa&&i.dateFound<=pb&&!cusOff.has(cusOf(i))&&(chosen.includes(i.severity)||(!["Critical","Major","Minor"].includes(i.severity)&&chosen.length===3))).length;
+    $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,newCustomer:(()=>{const c=[...new Set(L.map(cusOf))];return cusOff.size&&c.length<=2?c.join(", "):""})(),newLayout:lay,prevCount,prevLabel:isWk?"last week":"previous period",tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
     if(ok){$("npDlg").classList.remove("open");toast("Summary downloaded")}};
   draw();$("npDlg").classList.add("open")}
 /* ---------- monthly one-page summary ---------- */
@@ -1423,7 +1430,7 @@ function addIssueSlides(pres,list,opts,assets){
     const sevO={Critical:0,Major:1,Minor:2};const nw=(opts.newList||list.filter(isNewWk)).slice().sort((a,b)=>(sevO[a.severity]??9)-(sevO[b.severity]??9)||String(a.id).localeCompare(String(b.id)));
     const s=pres.addSlide();   // slim one-line header so the cards get the space
     s.addShape(pres.shapes.RECTANGLE,{x:0,y:0,w:10,h:0.42,fill:{color:NAVY},line:{color:NAVY}});
-    tb(s,`${teamBU} issue summary`,{x:0.4,y:0,w:7.4,h:0.42,valign:"middle",bold:true,fontSize:15,color:"FFFFFF"});
+    tb(s,[{text:`${teamBU} issue summary`,options:{bold:true,fontSize:15}},...(opts.newCustomer?[{text:`   |  ${opts.newCustomer}`,options:{fontSize:10,color:"DCE6F2"}}]:[])],{x:0.4,y:0,w:7.4,h:0.42,valign:"middle",color:"FFFFFF"});
     if(assets.logo){const b={x:8.1,y:0.05,w:1.5,h:0.32};const sc=Math.min(b.w/assets.logo.w,b.h/assets.logo.h);const w=assets.logo.w*sc,h=assets.logo.h*sc;s.addImage({data:assets.logo.data,x:b.x+b.w-w,y:b.y+(b.h-h)/2,w,h})}
     const cnt=k=>nw.filter(i=>i.severity===k).length;
     // 3 boxes: new issues with the change vs the period before, still open, closed
