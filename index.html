@@ -1247,12 +1247,11 @@ function addFocusSlide(pres,nw,opts,assets){
   // boxes: new this week · still open from before this week · closed this week · all still open now · Critical / Major new this week
   const wkW=step===7,carry=issues.filter(i=>flt(i)&&isOpen(i)&&i.dateFound&&i.dateFound<a).length,allOpen=issues.filter(i=>flt(i)&&isOpen(i)).length;
   const lab=t=>({text:t,options:{fontSize:9,color:SUB}}),num=(v,c)=>({text:v+"  ",options:{fontSize:15,bold:true,color:c}});
-  const K=[[num(nw.length,NAVY),lab(wkW?"New this week   ":"New   "),{text:`${dTxt} vs ${pl}`,options:{fontSize:9,bold:true,color:dCol}}],
-    [num(carry,carry?ORANGE:SUB),lab(wkW?"Still open from last week":"Still open from before")],
+  const K=[[num(nw.length,NAVY),lab(wkW?"New this week  ":"New  "),{text:`${dTxt} vs ${pl}`,options:{fontSize:9,bold:true,color:dCol}},{text:"     |     ",options:{fontSize:9,color:"C3CAD4"}},num(carry,carry?ORANGE:SUB),lab(wkW?"Still open from last week":"Still open from before")],
     [num(closedN,GREEN),lab(wkW?"Closed this week":"Closed")],
     [num(allOpen,allOpen?ORANGE:SUB),lab("Total still open")],
     [num(crma.length,crma.length?RED:SUB),lab("Critical / Major")]];
-  const bw=[2.45,1.75,1.6,1.54,1.54];let bx=0.4;
+  const bw=[4.2,1.6,1.56,1.6];let bx=0.4;
   K.forEach((runs,k)=>{s.addShape(pres.shapes.RECTANGLE,{x:bx,y:0.5,w:bw[k],h:0.38,fill:{color:BOX},line:{color:BOX}});tb(s,runs,{x:bx+0.1,y:0.5,w:bw[k]-0.14,h:0.38,valign:"middle"});bx+=bw[k]+0.08});
   // chart
   const PY=0.95,PH=1.22;
