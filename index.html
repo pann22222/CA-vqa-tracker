@@ -337,7 +337,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div class="np-l">Status</div>
   <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npSt" value="all"> Open and closed</label><label><input type="radio" name="npSt" value="open"> Only still open</label></div>
   <div class="np-l">Layout</div>
-  <div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npLay" value="status"> By status (like the board)</label><label><input type="radio" name="npLay" value="grid"> Grid (bigger photos + issue text)</label></div>
+  <div style="display:flex;gap:8px 16px;flex-wrap:wrap;margin-bottom:14px;font-size:14px"><label><input type="radio" name="npLay" value="focus"> Focus on Critical / Major (numbers + chart on top)</label><label><input type="radio" name="npLay" value="status"> By status (like the board)</label><label><input type="radio" name="npLay" value="grid"> Grid (bigger photos + issue text)</label></div>
   <div id="npRes" aria-live="polite" aria-atomic="true" class="np-res"></div>
   <div class="row"><button class="btn" id="npCancel">Cancel</button><button class="btn primary" id="npGo">Download summary</button></div>
 </div></div>
@@ -1197,7 +1197,7 @@ function openNewPage(){
   const cusOf=i=>String(i.customer||"").trim()||"(No customer)",cusOff=new Set();   // customers unticked in this window (all ticked when it opens)
   $("npD0").value=wkStartISO();$("npD1").value=wkEndISO();
   document.querySelectorAll('input[name=npSt]').forEach(r=>r.checked=r.value===(pref.st||"all"));
-  document.querySelectorAll('input[name=npLay]').forEach(r=>r.checked=r.value===(pref.lay||"status"));
+  document.querySelectorAll('input[name=npLay]').forEach(r=>r.checked=r.value===(pref.lay||"focus"));
   const range=()=>[$("npD0").value,$("npD1").value];
   const inR=i=>{const [a,b]=range();return !!i.dateFound&&(!a||i.dateFound>=a)&&(!b||i.dateFound<=b)};
   const pick=()=>{const only=document.querySelector('input[name=npSt]:checked').value==="open";const chosen=sevs.filter(k=>$("npS_"+k)&&$("npS_"+k).checked);
@@ -1222,9 +1222,95 @@ function openNewPage(){
     const days=Math.round((new Date(b+"T12:00")-new Date(a+"T12:00"))/864e5)+1,shift=x=>{const t=new Date(x+"T12:00");t.setDate(t.getDate()-days);return isoOf(t)};
     const pa=shift(a),pb=shift(b),only=document.querySelector('input[name=npSt]:checked').value==="open",chosen=["Critical","Major","Minor"].filter(k=>$("npS_"+k).checked);
     const prevCount=issues.filter(i=>i.dateFound&&i.dateFound>=pa&&i.dateFound<=pb&&!cusOff.has(cusOf(i))&&(chosen.includes(i.severity)||(!["Critical","Major","Minor"].includes(i.severity)&&chosen.length===3))).length;
-    $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,newCustomer:(()=>{const c=[...new Set(L.map(cusOf))];return cusOff.size&&c.length<=2?c.join(", "):""})(),newLayout:lay,prevCount,prevLabel:isWk?"last week":"previous period",tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
+    $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,newRange:[a,b],newWeekLabel:isWk?weekDefault():"",newFilter:i=>!cusOff.has(cusOf(i))&&(chosen.includes(i.severity)||(!["Critical","Major","Minor"].includes(i.severity)&&chosen.length===3)),newCustomer:(()=>{const c=[...new Set(L.map(cusOf))];return cusOff.size&&c.length<=2?c.join(", "):""})(),newLayout:lay,prevCount,prevLabel:isWk?"last week":"previous period",tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
     if(ok){$("npDlg").classList.remove("open");toast("Summary downloaded")}};
   draw();$("npDlg").classList.add("open")}
+/* ---------- weekly one-page summary, focus on Critical / Major ---------- */
+function addFocusSlide(pres,nw,opts,assets){
+  const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",GREEN="27500A",RED="A32D2D",F="Calibri";
+  const TAG={Critical:["FCEBEB","791F1F","CR"],Major:["FAEEDA","633806","MA"],Minor:["EFEFEF","444444","MI"]};
+  const tb=(s,t,o)=>s.addText(t,Object.assign({fontFace:F,margin:0,isTextBox:true},o));
+  const [a,b]=opts.newRange||[wkStartISO(),wkEndISO()],flt=opts.newFilter||(()=>true),days=dayDiff(a,b)+1,step=days<=10?7:days;
+  const sh=(x,n)=>{const t=new Date(x+"T12:00");t.setDate(t.getDate()-n);return isoOf(t)};
+  const wkLbl=e=>"WK"+String(isoWeek(new Date(e+"T12:00"))).padStart(2,"0");
+  const s=pres.addSlide();
+  s.addShape(pres.shapes.RECTANGLE,{x:0,y:0,w:10,h:0.42,fill:{color:NAVY},line:{color:NAVY}});
+  const wd=x=>new Date(x+"T12:00").toLocaleDateString("en-US",{weekday:"short"});
+  const sub=(step===7?(opts.newWeekLabel||wkLbl(b)):`${md(a)} – ${md(b)}`)+(opts.newCustomer?`  ·  ${opts.newCustomer}`:"");
+  tb(s,[{text:`${teamBU} issue summary`,options:{bold:true,fontSize:15}},{text:`   |  ${sub}`,options:{fontSize:10,color:"DCE6F2"}}],{x:0.4,y:0,w:7.6,h:0.42,valign:"middle",color:"FFFFFF"});
+  if(assets.logo){const bb={x:8.1,y:0.05,w:1.5,h:0.32};const sc=Math.min(bb.w/assets.logo.w,bb.h/assets.logo.h);const w=assets.logo.w*sc,h=assets.logo.h*sc;s.addImage({data:assets.logo.data,x:bb.x+bb.w-w,y:bb.y+(bb.h-h)/2,w,h})}
+  // 6 periods for the chart (this one last)
+  const per=[];for(let k=5;k>=0;k--){const pa=sh(a,k*step),pb=sh(b,k*step),inP=d=>!!d&&d>=pa&&d<=pb;
+    per.push({label:step===7?wkLbl(pb):md(pa),found:issues.filter(i=>flt(i)&&inP(i.dateFound)).length,closed:issues.filter(i=>flt(i)&&!isOpen(i)&&inP(i.closedDate)).length})}
+  const prev=step===7||opts.prevCount==null?per[4].found:opts.prevCount,closedN=per[5].closed;
+  const crma=nw.filter(i=>i.severity==="Critical"||i.severity==="Major").sort((x,y)=>(SEV_RANK[x.severity]??9)-(SEV_RANK[y.severity]??9)||(isOpen(y)-isOpen(x))||String(y.dateFound).localeCompare(String(x.dateFound)));
+  const minors=nw.filter(i=>!(i.severity==="Critical"||i.severity==="Major")).sort((x,y)=>(isOpen(y)-isOpen(x))||String(y.dateFound).localeCompare(String(x.dateFound)));
+  // number row
+  const diff=nw.length-prev,dTxt=diff>0?`▲ +${diff}`:diff<0?`▼ ${diff}`:"= same",dCol=diff>0?RED:diff<0?GREEN:SUB,pl=step===7?wkLbl(sh(b,7)):"previous period";
+  const K=[[{text:nw.length+"  ",options:{fontSize:16,bold:true,color:NAVY}},{text:"New issues   ",options:{fontSize:10,color:SUB}},{text:`${dTxt} vs ${pl}`,options:{fontSize:10,bold:true,color:dCol}}],
+    [{text:closedN+"  ",options:{fontSize:16,bold:true,color:GREEN}},{text:"Closed",options:{fontSize:10,color:SUB}}],
+    [{text:nw.filter(isOpen).length+"  ",options:{fontSize:16,bold:true,color:ORANGE}},{text:"Still open",options:{fontSize:10,color:SUB}}],
+    [{text:crma.length+"  ",options:{fontSize:16,bold:true,color:crma.length?RED:SUB}},{text:"Critical / Major",options:{fontSize:10,color:SUB}}]];
+  const bw=[3.1,1.98,1.98,1.98];let bx=0.4;
+  K.forEach((runs,k)=>{s.addShape(pres.shapes.RECTANGLE,{x:bx,y:0.5,w:bw[k],h:0.38,fill:{color:BOX},line:{color:BOX}});tb(s,runs,{x:bx+0.12,y:0.5,w:bw[k]-0.2,h:0.38,valign:"middle"});bx+=bw[k]+0.067});
+  // chart
+  const PY=0.95,PH=1.22;
+  s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:PY,w:5.65,h:PH,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
+  tb(s,[{text:`Found vs closed – last 6 ${step===7?"weeks":"periods"}   `,options:{bold:true,color:NAVY,fontSize:9.5}},{text:"■ ",options:{color:"85B7EB",fontSize:9}},{text:"Found  ",options:{color:SUB,fontSize:8.5}},{text:"■ ",options:{color:"1D9E75",fontSize:9}},{text:"Closed",options:{color:SUB,fontSize:8.5}}],{x:0.52,y:PY+0.04,w:5.4,h:0.2,valign:"middle"});
+  const mx=Math.max(1,...per.map(w=>Math.max(w.found,w.closed))),labels=per.map(w=>w.label);
+  s.addShape(pres.shapes.RECTANGLE,{x:0.45+5.55*5/6+0.02,y:PY+0.25,w:5.55/6-0.06,h:PH-0.3,fill:{color:"EEF4FB"},line:{color:"EEF4FB"}});   // highlight this week
+  s.addChart(pres.charts.BAR,[{name:"Found",labels,values:per.map(w=>w.found)},{name:"Closed",labels,values:per.map(w=>w.closed)}],
+    {x:0.45,y:PY+0.23,w:5.55,h:PH-0.26,barDir:"col",barGrouping:"clustered",barGapWidthPct:80,chartColors:["85B7EB","1D9E75"],showLegend:false,showValue:true,dataLabelPosition:"outEnd",
+     dataLabelFontSize:8,dataLabelColor:INK,dataLabelFontFace:"Calibri",catAxisLabelFontSize:8,catAxisLabelColor:SUB,catAxisLabelFontFace:"Calibri",valAxisHidden:true,valAxisMinVal:0,valAxisMaxVal:Math.ceil(mx*1.3),
+     valGridLine:{style:"none"},catGridLine:{style:"none"},catAxisLineColor:"B3B3B3"});
+  // severity
+  const rows=["Critical","Major","Minor"].map(k=>({k,n:nw.filter(i=>i.severity===k),T:TAG[k]})),none=nw.filter(i=>!TAG[i.severity]);if(none.length)rows.push({k:"No severity",n:none,T:null});
+  s.addShape(pres.shapes.RECTANGLE,{x:6.12,y:PY,w:3.48,h:PH,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
+  tb(s,step===7?"By severity (this week)":"By severity",{x:6.24,y:PY+0.04,w:2,h:0.2,bold:true,color:NAVY,fontSize:9.5,valign:"middle"});
+  tb(s,"New",{x:7.75,y:PY+0.04,w:0.8,h:0.2,fontSize:8.5,color:SUB,valign:"middle"});tb(s,"Still open",{x:8.6,y:PY+0.04,w:1,h:0.2,fontSize:8.5,color:SUB,valign:"middle"});
+  const rh=Math.min(0.26,(PH-0.3)/rows.length);
+  rows.forEach((r,k)=>{const y=PY+0.27+k*rh;
+    if(r.T){s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:6.24,y:y+(rh-0.17)/2,w:0.3,h:0.17,rectRadius:0.03,fill:{color:r.T[0]},line:{color:r.T[0]}});tb(s,r.T[2],{x:6.24,y:y+(rh-0.17)/2,w:0.3,h:0.17,fontSize:7.5,bold:true,color:r.T[1],align:"center",valign:"middle"})}
+    tb(s,r.k,{x:r.T?6.62:6.24,y,w:1.1,h:rh,fontSize:10,color:r.T?INK:SUB,valign:"middle"});
+    tb(s,String(r.n.length),{x:7.75,y,w:0.8,h:rh,fontSize:12.5,bold:true,color:INK,valign:"middle"});
+    const o=r.n.filter(isOpen).length;tb(s,String(o),{x:8.6,y,w:0.9,h:rh,fontSize:12.5,bold:true,color:o?ORANGE:SUB,valign:"middle"})});
+  // bottom: Critical / Major cards + Minor list
+  const Y0=2.25,H=3.1,hasMi=minors.length>0,CW=hasMi?6.95:9.2,MX=0.4+CW+0.1,MW=9.6-MX;
+  if(!crma.length){s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:Y0,w:CW,h:H,fill:{color:"F3F8EE"},line:{color:"F3F8EE"}});
+    tb(s,"✓  No Critical / Major issues this "+(step===7?"week":"period"),{x:0.4,y:Y0,w:CW,h:H,fontSize:15,bold:true,color:GREEN,align:"center",valign:"middle"})}
+  const show=crma.slice(0,6),n=show.length,cols=n<=2?n:n<=4?2:3,rws=n<=2?1:2,g=0.08,ch=(H-(crma.length>6?0.2:0)-g*(rws-1))/rws;
+  show.forEach((i,k)=>{const r=Math.floor(k/cols),inRow=r===rws-1?n-cols*(rws-1):cols,c=k%cols,cw=(CW-g*(inRow-1))/inRow,x=0.4+c*(cw+g),y=Y0+r*(ch+g),T=TAG[i.severity];
+    s.addShape(pres.shapes.RECTANGLE,{x,y,w:cw,h:ch,fill:{color:"FFFFFF"},line:{color:LINE,width:0.75}});
+    s.addShape(pres.shapes.RECTANGLE,{x,y,w:0.04,h:ch,fill:{color:i.severity==="Critical"?RED:"BA7517"},line:{color:i.severity==="Critical"?RED:"BA7517"}});
+    const pw=Math.min(cw*(n===1?0.4:0.36),ch*1.4),ph=(assets.photos[i.id]||[])[0];
+    s.addShape(pres.shapes.RECTANGLE,{x:x+0.09,y:y+0.06,w:pw,h:ch-0.12,fill:{color:BOX},line:{color:BOX}});
+    if(ph){const sc=Math.min(pw/ph.w,(ch-0.12)/ph.h),iw=ph.w*sc,ih=ph.h*sc;s.addImage({data:ph.data,x:x+0.09+(pw-iw)/2,y:y+0.06+(ch-0.12-ih)/2,w:iw,h:ih})}
+    else tb(s,"No photo",{x:x+0.09,y:y+0.06,w:pw,h:ch-0.12,fontSize:7,color:SUB,align:"center",valign:"middle"});
+    s.addShape(pres.shapes.ROUNDED_RECTANGLE,{x:x+cw-0.38,y:y+0.06,w:0.32,h:0.18,rectRadius:0.03,fill:{color:T[0]},line:{color:T[0]}});tb(s,T[2],{x:x+cw-0.38,y:y+0.06,w:0.32,h:0.18,fontSize:7.5,bold:true,color:T[1],align:"center",valign:"middle"});
+    const meta=[i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.customer,i.partNo,i.dateFound?"found "+md(i.dateFound):""].filter(Boolean).join(" · ");
+    const op=isOpen(i),dd=i.dateFound?dayDiff(i.dateFound,op?todayISO():(i.closedDate||todayISO())):null;
+    const stl=op?[{text:i.status||"No status",options:{bold:true,color:ORANGE}},{text:`${i.actionOn?" · Action on: "+i.actionOn:""}${dd!=null?` · ${dd} day${dd===1?"":"s"} open`:""}`,options:{color:SUB}}]
+      :[{text:"Closed"+(i.closedDate?" "+md(i.closedDate):""),options:{bold:true,color:GREEN}},{text:dd!=null?` · ${dd} day${dd===1?"":"s"} to close`:"",options:{color:SUB}}];
+    const lt=statusLines(i,1)[0],latest=lt?(lt[0]?lt[0]+" ":"")+lt[1]:"",nx=op&&i.nextStep?String(i.nextStep).replace(/\s+/g," ").trim()+(i.nextDue?` (by ${md(i.nextDue)})`:""):"";
+    const desc=String(i.description||"").replace(/\s+/g," ").trim()||String(i.note||"").replace(/\s+/g," ").trim();
+    const tx=x+0.09+pw+0.1,tw=cw-pw-0.25,th=ch-0.1,base=n<=2?10:n<=4?8.5:7.5;
+    let f=base,lim=n<=2?260:n<=4?140:90;
+    for(;;){const cpl=Math.max(10,Math.floor(tw*72/(f*0.55)));const P=[trunc(i.partDesc||i.partNo||"",40),meta,"x".repeat(45),desc&&"Defect: "+trunc(desc,lim),latest&&"Latest: "+trunc(latest,lim),nx&&"Next: "+trunc(nx,lim)].filter(Boolean);
+      const L=P.reduce((a2,t)=>a2+Math.max(1,Math.ceil(t.length/cpl)),0);if(L*f*1.22/72+P.length*2/72<=th||(f<=6&&lim<=30))break;if(f>base-1.5&&f>6)f-=0.5;else lim-=15}
+    const ln=(lbl,t)=>t?[{text:lbl+" ",options:{bold:true,color:SUB,breakLine:false}},{text:trunc(t,lim),options:{color:INK,breakLine:true}}]:[];
+    const runs=[{text:trunc(i.partDesc||i.partNo||"",40),options:{bold:true,color:NAVY,fontSize:f+1,breakLine:true}},{text:meta,options:{color:SUB,fontSize:f-0.5,breakLine:true}},
+      ...stl.map((r2,j)=>({text:r2.text,options:Object.assign({},r2.options,{breakLine:j===stl.length-1})})),...ln("Defect:",desc),...ln("Latest:",latest),...ln("Next:",nx)];
+    if(runs.length&&runs[runs.length-1].options.breakLine)runs[runs.length-1].options.breakLine=false;
+    tb(s,runs,{x:tx,y:y+0.05,w:tw-0.3,h:th,fontSize:f,valign:"top",paraSpaceAfter:2,fit:"shrink"})});
+  if(crma.length>6)tb(s,`+ ${crma.length-6} more Critical / Major – see the summary table`,{x:0.4,y:Y0+H-0.18,w:CW,h:0.18,fontSize:8.5,color:SUB,align:"right"});
+  if(hasMi){s.addShape(pres.shapes.RECTANGLE,{x:MX,y:Y0,w:MW,h:H,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
+    tb(s,[{text:"MI",options:{bold:true,color:"444444",highlight:"EFEFEF"}},{text:`  Minor / other (${minors.length})`,options:{bold:true,color:SUB}}],{x:MX+0.1,y:Y0+0.05,w:MW-0.2,h:0.22,fontSize:9,valign:"middle"});
+    const rh2=0.36,fit=Math.floor((H-0.32)/rh2),many=minors.length>fit,sh2=minors.slice(0,many?fit-1:fit);
+    sh2.forEach((i,k)=>{const y=Y0+0.3+k*rh2;s.addShape(pres.shapes.LINE,{x:MX+0.1,y:y+rh2-0.01,w:MW-0.2,h:0,line:{color:"EEF1F5",width:0.5}});
+      tb(s,[{text:trunc(i.partDesc||i.partNo||"",30),options:{color:INK,breakLine:true}},{text:trunc([i.supplier,i.status||"No status"].filter(Boolean).join(" · "),40),options:{color:isOpen(i)?SUB:GREEN,fontSize:7}}],{x:MX+0.1,y,w:MW-0.2,h:rh2-0.02,fontSize:8,valign:"middle"})});
+    if(many)tb(s,`+ ${minors.length-sh2.length} more`,{x:MX+0.1,y:Y0+0.3+sh2.length*rh2,w:MW-0.2,h:0.22,fontSize:8,color:SUB,valign:"middle"})}
+  tb(s,[{text:"CR",options:{bold:true,color:"791F1F",highlight:"FCEBEB"}},{text:" = Critical    ",options:{color:SUB}},{text:"MA",options:{bold:true,color:"633806",highlight:"FAEEDA"}},{text:" = Major    ",options:{color:SUB}},{text:"MI",options:{bold:true,color:"444444",highlight:"EFEFEF"}},{text:" = Minor",options:{color:SUB}}],{x:0.4,y:5.4,w:4,h:0.18,fontSize:8});
+}
 /* ---------- monthly one-page summary ---------- */
 const SEV_RANK={Critical:0,Major:1,Minor:2};
 function monthData(ymStr){   // ymStr = "2026-12"
@@ -1426,7 +1512,8 @@ function addIssueSlides(pres,list,opts,assets){
   function fitImg(s,p,x,y,w,h){const sc=Math.min(w/p.w,h/p.h);const iw=p.w*sc,ih=p.h*sc;s.addImage({data:p.data,x:x+(w-iw)/2,y:y+(h-ih)/2,w:iw,h:ih})}
 
   /* one-page overview of this week's NEW issues: one card each (photo, severity, supplier, model, status, latest update) */
-  if(opts.newPage!==false){
+  if(opts.newPage!==false&&opts.newLayout==="focus")addFocusSlide(pres,opts.newList||list.filter(isNewWk),opts,assets);
+  else if(opts.newPage!==false){
     const sevO={Critical:0,Major:1,Minor:2};const nw=(opts.newList||list.filter(isNewWk)).slice().sort((a,b)=>(sevO[a.severity]??9)-(sevO[b.severity]??9)||String(a.id).localeCompare(String(b.id)));
     const s=pres.addSlide();   // slim one-line header so the cards get the space
     s.addShape(pres.shapes.RECTANGLE,{x:0,y:0,w:10,h:0.42,fill:{color:NAVY},line:{color:NAVY}});
@@ -2347,7 +2434,7 @@ function wrBuild(inp){
   if(SL.js)buList.forEach(bu=>{const slide=pres.addSlide();wrHeader(slide,pres,S,`JS Stock – ${bu} – Week ${week}`);
     const pic=jsr&&jsr.pictures[bu];if(!pic){wrMissing(slide,`JS picture for ${bu} was not made - see the check list.`);return}
     slide.addImage({data:pic.url,x:wi((13.333-12.9)/2),y:wi(WR_HEAD_H+0.08),w:wi(12.9),h:wi(12.9*pic.h/pic.w)});slide.addNotes(jsr.paragraphs[bu]||"")});
-  if(inp.issueList&&inp.issueList.length&&(SL.newPage||SL.summary||SL.detail)){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,newPage:SL.newPage,summary:SL.summary,detail:SL.detail,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
+  if(inp.issueList&&inp.issueList.length&&(SL.newPage||SL.summary||SL.detail)){addIssueSlides(pres,inp.issueList,{week:`WK${week}`,newPage:SL.newPage,newLayout:(()=>{try{return JSON.parse(localStorage.getItem("vqaNewPage")||"{}").lay}catch(e){}})()||"focus",summary:SL.summary,detail:SL.detail,kpi:issueKpis(iq?iq.rej:null)},inp.issueAssets||{logo:null,photos:{}});check(true,`Issues: ${inp.issueList.length} open issue${inp.issueList.length!==1?"s":""} added`)}
   if(iq&&iq.ca!==null&&IQ.caTarget!==null&&iq.ca>IQ.caTarget)check(false,`${S.site} incoming LRR ${pyFixed(iq.ca,2)}% is over target (${fmtG(IQ.caTarget)}%)`);
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
