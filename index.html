@@ -1925,10 +1925,10 @@ function buildSlide1(pres,d,S){
   const results={},notes=[];
   for(const key in items){const [title,text,rule]=items[key];let [st,sp,why]=rule(text);if(key==="js"&&text!==jsFull){const r=rule(jsFull);st=r[0];why=r[2]}
     results[key]=[title,text,st,sp];notes.push(`${title}: ${st.toUpperCase()} - `+why.join("; "))}
-  // red only because of LRR, explained (mainly cosmetic rejects, no production blocker): the card stays red with the reason, the overall status does not turn red
+  // red only because of LRR, explained (mainly cosmetic rejects, no production blocker): the card turns yellow with the reason, and does not count against the overall status
   const mit=[];
-  if(d.cpNote&&results.cp&&results.cp[2]==="red"){results.cp[1]+=" "+d.cpNote;mit.push("cp")}
-  if(d.qNote&&results.quality&&results.quality[2]==="red"){results.quality[1]+=" "+d.qNote;mit.push("quality")}
+  if(d.cpNote&&results.cp&&results.cp[2]==="red"){results.cp[1]+=" "+d.cpNote;results.cp[2]="yellow";mit.push("cp")}
+  if(d.qNote&&results.quality&&results.quality[2]==="red"){results.quality[1]+=" "+d.qNote;results.quality[2]="yellow";mit.push("quality")}
   const overall=worstOf(...Object.entries(results).map(([k,r])=>mit.includes(k)?"green":r[2]));notes.unshift(`Overall: ${overall.toUpperCase()}`+(mit.length?` (LRR red explained: ${mit.join(", ")})`:""));
   const slide=pres.addSlide();
   wHeaderBand(slide,pres,1.15);
