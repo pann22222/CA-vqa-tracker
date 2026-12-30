@@ -1244,12 +1244,16 @@ function addFocusSlide(pres,nw,opts,assets){
   const minors=nw.filter(i=>!(i.severity==="Critical"||i.severity==="Major")).sort((x,y)=>(isOpen(y)-isOpen(x))||String(y.dateFound).localeCompare(String(x.dateFound)));
   // number row
   const diff=nw.length-prev,dTxt=diff>0?`▲ +${diff}`:diff<0?`▼ ${diff}`:"= same",dCol=diff>0?RED:diff<0?GREEN:SUB,pl=step===7?wkLbl(sh(b,7)):"previous period";
-  const K=[[{text:nw.length+"  ",options:{fontSize:16,bold:true,color:NAVY}},{text:"New issues   ",options:{fontSize:10,color:SUB}},{text:`${dTxt} vs ${pl}`,options:{fontSize:10,bold:true,color:dCol}}],
-    [{text:closedN+"  ",options:{fontSize:16,bold:true,color:GREEN}},{text:"Closed",options:{fontSize:10,color:SUB}}],
-    [{text:nw.filter(isOpen).length+"  ",options:{fontSize:16,bold:true,color:ORANGE}},{text:"Still open",options:{fontSize:10,color:SUB}}],
-    [{text:crma.length+"  ",options:{fontSize:16,bold:true,color:crma.length?RED:SUB}},{text:"Critical / Major",options:{fontSize:10,color:SUB}}]];
-  const bw=[3.1,1.98,1.98,1.98];let bx=0.4;
-  K.forEach((runs,k)=>{s.addShape(pres.shapes.RECTANGLE,{x:bx,y:0.5,w:bw[k],h:0.38,fill:{color:BOX},line:{color:BOX}});tb(s,runs,{x:bx+0.12,y:0.5,w:bw[k]-0.2,h:0.38,valign:"middle"});bx+=bw[k]+0.067});
+  // boxes: new this week · still open from before this week · closed this week · all still open now · Critical / Major new this week
+  const wkW=step===7,carry=issues.filter(i=>flt(i)&&isOpen(i)&&i.dateFound&&i.dateFound<a).length,allOpen=issues.filter(i=>flt(i)&&isOpen(i)).length;
+  const lab=t=>({text:t,options:{fontSize:9,color:SUB}}),num=(v,c)=>({text:v+"  ",options:{fontSize:15,bold:true,color:c}});
+  const K=[[num(nw.length,NAVY),lab(wkW?"New this week   ":"New   "),{text:`${dTxt} vs ${pl}`,options:{fontSize:9,bold:true,color:dCol}}],
+    [num(carry,carry?ORANGE:SUB),lab(wkW?"Still open from last week":"Still open from before")],
+    [num(closedN,GREEN),lab(wkW?"Closed this week":"Closed")],
+    [num(allOpen,allOpen?ORANGE:SUB),lab("Total still open")],
+    [num(crma.length,crma.length?RED:SUB),lab("Critical / Major")]];
+  const bw=[2.45,1.75,1.6,1.54,1.54];let bx=0.4;
+  K.forEach((runs,k)=>{s.addShape(pres.shapes.RECTANGLE,{x:bx,y:0.5,w:bw[k],h:0.38,fill:{color:BOX},line:{color:BOX}});tb(s,runs,{x:bx+0.1,y:0.5,w:bw[k]-0.14,h:0.38,valign:"middle"});bx+=bw[k]+0.08});
   // chart
   const PY=0.95,PH=1.22;
   s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:PY,w:5.65,h:PH,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
