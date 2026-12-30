@@ -395,7 +395,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div class="wrgrid">
     <label><span id="wrNpi2Lbl">NPI 2 reject lots this week</span><input id="wrNpi2" type="number" min="0" placeholder="auto: from the IQC file"></label>
     <label>Line VLRR (%)<input id="wrVlrr" type="number" min="0" step="any" value="0"></label>
-    <label style="grid-column:span 2">Line blocker <span class="days">(blank = no production blockers)</span><input id="wrBlocker" type="text"></label>
+    <div style="grid-column:span 2;display:flex;flex-direction:column;gap:6px"><label style="flex-direction:row;align-items:center;gap:8px;display:flex;font-weight:600"><input type="checkbox" id="wrLineStop" style="width:auto"> Line stopped this week (production blocker)</label>
+      <input id="wrBlocker" type="text" class="hidden" placeholder="What stopped the line? e.g. J309 line stop – hose leakage" aria-label="Line blocker details"></div>
     <label style="grid-column:span 3">Main NG lot reason <span class="days">(for the GVQA LRR summary)</span><input id="wrNgReason" type="text" value="cosmetic"></label>
   </div>
   <div style="margin:4px 0 12px"><div style="font-size:13px;font-weight:600;margin-bottom:6px">Slides to include</div>
@@ -2264,6 +2265,8 @@ async function wrRenderFolders(){
     const b=el.querySelector("[data-allow]");if(b)b.onclick=async()=>{try{await h.requestPermission({mode:"read"})}catch(e){}wrRenderFolders()}}
 }
 async function wrOpen(){
+  $("wrLineStop").checked=false;$("wrBlocker").value="";$("wrBlocker").classList.add("hidden");
+  $("wrLineStop").onchange=()=>{$("wrBlocker").classList.toggle("hidden",!$("wrLineStop").checked);if($("wrLineStop").checked)$("wrBlocker").focus()};
   {let sl={};try{sl=JSON.parse(localStorage.getItem("vqaWrSlides")||"{}")||{}}catch(e){}document.querySelectorAll("#wrSlides [data-sl]").forEach(c=>c.checked=sl[c.dataset.sl]!==false)}
   $("wrErr").textContent="";$("wrOut").classList.add("hidden");$("wrDlg").classList.add("open");
   const w=isoWeek();if(!$("wrWeek").value)$("wrWeek").value=w;
@@ -2518,7 +2521,7 @@ async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Exc
     if(mode==="ppt"&&!Object.values(SL).some(Boolean)){err("Tick at least one slide.");return}
     let issueList=null,issueAssets=null;if(mode==="ppt"&&(SL.newPage||SL.summary||SL.detail)){issueList=issues.slice().sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||String(a.id).localeCompare(String(b.id)));issueAssets=await loadAssets(issueList)}
     const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
-      showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrBlocker").value,ngReason:$("wrNgReason").value,issueList,issueAssets,slides:SL,today:new Date()});
+      showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrLineStop").checked?($("wrBlocker").value.trim()||"line stop reported"):"",ngReason:$("wrNgReason").value,issueList,issueAssets,slides:SL,today:new Date()});
     let name="";if(mode==="ppt"){const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
     if(mode==="xlsx"){try{const g=await gvqaRun(wrDir.gvqa,week,r.gvqa);
