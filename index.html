@@ -279,8 +279,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
       <details class="menu"><summary class="btn">Reports ▾</summary><div class="mlist right" role="menu">
         <button id="wrBtn" role="menuitem">Weekly report<small>PowerPoint + GVQA Excel</small></button>
         <button id="expBtn" role="menuitem" class="hidden">Export slides<small>issue report</small></button>
-        <button id="newPgBtn" role="menuitem">New issues – one page<small>1 slide: this week's new issues</small></button>
-        <button id="moBtn" role="menuitem">Monthly summary<small>1 slide: numbers + photo highlights</small></button>
+        <button id="newPgBtn" role="menuitem">Weekly summary – one page<small>this week's issues, Critical / Major in detail</small></button>
+        <button id="moBtn" role="menuitem">Monthly summary – one page<small>this month's numbers + photo highlights</small></button>
         <button id="txtBtn" role="menuitem">Text summary<small>one sentence per issue</small></button></div></details>
       <details class="menu"><summary class="btn" aria-label="More actions" title="More">⋯</summary><div class="mlist right" role="menu">
         <button id="reloadBtn" role="menuitem">Reload from Excel</button>
@@ -326,7 +326,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
 <div class="dialog" id="chDlg"><div class="box"><p id="chText" style="margin:0 0 12px;font-weight:600"></p><div id="chBtns" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px"></div><div class="row"><button class="btn" id="chCancel">Cancel</button></div></div></div>
 <div class="dialog" id="tkDlg"><div class="box" id="tkBody" style="max-width:620px;max-height:92vh;overflow:auto"></div></div>
 <div class="dialog" id="npDlg"><div class="box" style="max-width:470px">
-  <h3 style="margin:0 0 12px;font-size:16px">New issues – one page</h3>
+  <h3 style="margin:0 0 12px;font-size:16px">Weekly summary – one page</h3>
   <div class="np-l">Found between</div>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px"><input type="date" id="npD0" aria-label="From"><span class="days">to</span><input type="date" id="npD1" aria-label="To"></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px"><button class="btn small" data-npq="wk">This week</button><button class="btn small" data-npq="lwk">Last week</button><button class="btn small" data-npq="mo">This month</button></div>
