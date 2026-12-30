@@ -1916,11 +1916,16 @@ function buildSlide1(pres,d,S){
   const results={},notes=[];
   for(const key in items){const [title,text,rule]=items[key];let [st,sp,why]=rule(text);if(key==="js"&&text!==jsFull){const r=rule(jsFull);st=r[0];why=r[2]}
     results[key]=[title,text,st,sp];notes.push(`${title}: ${st.toUpperCase()} - `+why.join("; "))}
-  const overall=worstOf(...Object.values(results).map(r=>r[2]));notes.unshift(`Overall: ${overall.toUpperCase()}`);
+  // red only because of LRR, explained (mainly cosmetic rejects, no production blocker): the card stays red with the reason, the overall status does not turn red
+  const mit=[];
+  if(d.cpNote&&results.cp&&results.cp[2]==="red"){results.cp[1]+=" "+d.cpNote;mit.push("cp")}
+  if(d.qNote&&results.quality&&results.quality[2]==="red"){results.quality[1]+=" "+d.qNote;mit.push("quality")}
+  const overall=worstOf(...Object.entries(results).map(([k,r])=>mit.includes(k)?"green":r[2]));notes.unshift(`Overall: ${overall.toUpperCase()}`+(mit.length?` (LRR red explained: ${mit.join(", ")})`:""));
   const slide=pres.addSlide();
   wHeaderBand(slide,pres,1.15);
   wTextbox(slide,0.5,0,7.4,1.15,`NPI & MP Performance Summary – Week ${d.week}`,26,{bold:true,color:W_WHITE,valign:"middle",name:"Slide title"});
-  wPill(slide,pres,7.95,0.2,2.65,0.75,overall);
+  wPill(slide,pres,7.95,0.12,2.65,0.75,overall);
+  if(mit.length&&overall!=="red")wTextbox(slide,7.95,0.88,2.65,0.25,"LRR above target, no production impact",9,{color:W_WHITE,align:"center",valign:"middle",name:"Overall note"});
   if(S.companyLabel)wTextbox(slide,10.85,0,2.0,1.15,S.companyLabel,16,{bold:true,color:W_WHITE,align:"right",valign:"middle",name:"Company"});
   const cw=5.9,lx=0.5,rx=6.93;wSection(slide,pres,lx,1.5,"N","NPI Performance","NPI");wSection(slide,pres,rx,1.5,"M","MP Performance","MP");
   const ch=2.3,top=2.3,gap=0.35;
@@ -2203,10 +2208,14 @@ function wrBuild(inp){
   let qS=ca!==null?`For this week, ${S.site}'s incoming materials, the LRR is ${pyFixed(ca,2)}%`:`For this week, ${S.site}'s incoming materials, the LRR is not available`;
   if(vl!==null)qS+=`, accompanied by a ${fmtG(vl)}% VLRR`;qS+=String(inp.blocker||"").trim()?`, production blocker: ${inp.blocker.trim()}.`:", no production blockers.";
   const jsS=jsr?jsr.sentence:"";
-  const summary=`NPI Performance: 1. ${cpS} 2. ${a19S}\nMP Performance: 1. ${qS} 2. ${jsS}`;
+  const T1=S.slide1,noBlock=!String(inp.blocker||"").trim(),reason=String(inp.ngReason??"cosmetic").trim();
+  const cpNote=noBlock?(reason?`Rejects are mainly ${reason} issues with no impact on function or production.`:"No impact on production."):"";
+  const qNote=noBlock&&(vl===null||vl<T1.vlrrTarget)?"LRR is above target, but with no production blocker it does not affect the overall status.":"";
+  let summary=`NPI Performance: 1. ${cpS} 2. ${a19S}\nMP Performance: 1. ${qS} 2. ${jsS}`;
   /* ---- deck ---- */
   const pres=new PptxGenJS();pres.layout="LAYOUT_16x9";pres.title=`${S.site} Weekly Report WK${week}`;
-  const s1=buildSlide1(pres,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS,jsNum:jsr?jsr.gv:null},S);
+  const s1=buildSlide1(pres,{week:String(week),cp:cpS,a19:a19S,quality:qS,js:jsS,jsNum:jsr?jsr.gv:null,cpNote,qNote},S);
+  summary=`NPI Performance: 1. ${s1.results.cp[1]} 2. ${a19S}\nMP Performance: 1. ${s1.results.quality[1]} 2. ${jsS}`;
   {const slide=pres.addSlide();wrHeader(slide,pres,S,`IQC Status – Week ${week}`);
     if(!iq||!iq.picture)wrMissing(slide,"IQC charts were not made - see the check list.");
     else{slide.addImage({data:iq.picture.url,x:wi(0.17),y:wi(WR_HEAD_H+0.1),w:wi(13.0),h:wi(13.0*iq.picture.h/iq.picture.w)});
