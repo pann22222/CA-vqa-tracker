@@ -1308,10 +1308,10 @@ function addFocusSlide(pres,nw,opts,assets){
     tb(s,runs,{x:tx,y:y+0.05,w:tw-0.3,h:th,fontSize:f,valign:"top",paraSpaceAfter:2,fit:"shrink"})});
   if(crma.length>6)tb(s,`+ ${crma.length-6} more Critical / Major – see the summary table`,{x:0.4,y:Y0+H-0.18,w:CW,h:0.18,fontSize:8.5,color:SUB,align:"right"});
   if(hasMi){s.addShape(pres.shapes.RECTANGLE,{x:MX,y:Y0,w:MW,h:H,fill:{color:"FFFFFF"},line:{color:LINE,width:0.5}});
-    tb(s,[{text:"MI",options:{bold:true,color:"444444",highlight:"EFEFEF"}},{text:`  Minor / other (${minors.length})`,options:{bold:true,color:SUB}}],{x:MX+0.1,y:Y0+0.05,w:MW-0.2,h:0.22,fontSize:9,valign:"middle"});
+    tb(s,[{text:"MI",options:{bold:true,color:"444444",highlight:"EFEFEF"}},{text:`  Minor (${minors.length})`,options:{bold:true,color:SUB}}],{x:MX+0.1,y:Y0+0.05,w:MW-0.2,h:0.22,fontSize:9,valign:"middle"});
     const rh2=0.36,fit=Math.floor((H-0.32)/rh2),many=minors.length>fit,sh2=minors.slice(0,many?fit-1:fit);
     sh2.forEach((i,k)=>{const y=Y0+0.3+k*rh2;s.addShape(pres.shapes.LINE,{x:MX+0.1,y:y+rh2-0.01,w:MW-0.2,h:0,line:{color:"EEF1F5",width:0.5}});
-      tb(s,[{text:trunc(i.partDesc||i.partNo||"",30),options:{color:INK,breakLine:true}},{text:trunc([i.supplier,i.status||"No status"].filter(Boolean).join(" · "),40),options:{color:isOpen(i)?SUB:GREEN,fontSize:7}}],{x:MX+0.1,y,w:MW-0.2,h:rh2-0.02,fontSize:8,valign:"middle"})});
+      tb(s,[{text:trunc(i.partDesc||i.partNo||"",30),options:{color:INK,breakLine:true}},{text:trunc([i.partNo,i.supplier,i.status||"No status"].filter(Boolean).join(" · "),52),options:{color:isOpen(i)?SUB:GREEN,fontSize:7}}],{x:MX+0.1,y,w:MW-0.2,h:rh2-0.02,fontSize:8,valign:"middle"})});
     if(many)tb(s,`+ ${minors.length-sh2.length} more`,{x:MX+0.1,y:Y0+0.3+sh2.length*rh2,w:MW-0.2,h:0.22,fontSize:8,color:SUB,valign:"middle"})}
   tb(s,[{text:"CR",options:{bold:true,color:"791F1F",highlight:"FCEBEB"}},{text:" = Critical    ",options:{color:SUB}},{text:"MA",options:{bold:true,color:"633806",highlight:"FAEEDA"}},{text:" = Major    ",options:{color:SUB}},{text:"MI",options:{bold:true,color:"444444",highlight:"EFEFEF"}},{text:" = Minor",options:{color:SUB}}],{x:0.4,y:5.4,w:4,h:0.18,fontSize:8});
 }
