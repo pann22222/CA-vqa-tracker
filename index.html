@@ -1265,6 +1265,7 @@ async function connect(h){
   issues=await readExcel();await remember(h);
   $("connectBox").classList.add("hidden");$("app").classList.remove("hidden");
   setSync(`Connected to ${h.name} / ${fh.name}`,"ok");$("buBadge").textContent=teamBU;render();
+  setTimeout(()=>{if(section!=="lrr")lrrWarm()},4000);   // read the newest LRR week quietly, so the LRR tab is ready when you open it
 }
 $("pickBtn").onclick=async()=>{try{await connect(await window.showDirectoryPicker({mode:"readwrite"}))}catch(e){if(e.name!=="AbortError")toast("Couldn't open that folder.")}};
 $("reloadBtn").onclick=async()=>{if(pendingSave&&!(await ask("You have changes that aren't saved to Excel yet. Reload anyway and lose them?")))return;issues=await readExcel();pendingSave=false;$("retryBtn").classList.add("hidden");render();toast("Reloaded from Excel")};
@@ -1405,18 +1406,26 @@ function jsDetail(r,D){const n=jsNotes[r.k]||{},raw=r.raw||{};
   $("jsdF").onclick=async()=>{await save({flag:!(jsNotes[r.k]&&jsNotes[r.k].flag)});$("jsdF").setAttribute("aria-pressed",!!(jsNotes[r.k]&&jsNotes[r.k].flag))};
   $("jsdN").onchange=async e=>{await save({note:e.target.value.trim()});toast("Note saved")}}
 /* ---------- LRR page (reads CA Database > LRR Report, same numbers as the weekly report's IQC slide) ---------- */
-const LR={list:null,sel:0,cache:{},proj:"all"};
+const LR={list:null,sel:0,cache:{},proj:"all",pend:{}};
+function lrrGet(it){const key=it.y+"-"+it.w;if(LR.cache[key])return Promise.resolve(LR.cache[key]);
+  return LR.pend[key]||(LR.pend[key]=lrrLoad(it).catch(e=>({err:e.message,it})).then(d=>{LR.cache[key]=d;delete LR.pend[key];return d}))}
+async function lrrWarm(){try{await dataDirs();if(!wrS||!wrDir.iqc)return;if(!LR.list)LR.list=await lrrWeeks(wrDir.iqc);if(LR.list&&LR.list.length)await lrrGet(LR.list[0])}catch(e){}}
 async function lrrWeeks(root){const out=[];const scan=async(d,y)=>{for await(const [n,h] of d.entries()){if(h.kind!=="directory")continue;const w=wrFileWeek(n);if(w!==null&&!/^(19|20)\d\d$/.test(n.trim()))out.push({y,w,h,n})}};
   const yrs=[];for await(const [n,h] of root.entries())if(h.kind==="directory"&&/^(19|20)\d\d$/.test(n.trim()))yrs.push([+n.trim(),h]);
   if(yrs.length){for(const [y,h] of yrs)await scan(h,y)}else await scan(root,isoYear(new Date()));
   return out.sort((x,z)=>(z.y*100+z.w)-(x.y*100+x.w))}
-async function lrrLoad(it){const files=[];for(const f of await wrList(it.h))files.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
+async function lrrLoad(it){const list=await wrList(it.h),sig=it.y+"|"+it.n+"|"+list.map(f=>f.name+":"+f.lastModified).sort().join("|");
+  let C={};try{C=JSON.parse(localStorage.getItem("vqaLrrCache")||"{}")}catch(e){}
+  if(C[sig])return Object.assign({it},C[sig]);
+  const files=[];for(const f of list)files.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
   const S={...wrS,iqc:{...wrS.iqc,year:it.y}};
-  const r=wrBuild({S,week:it.w,iqcWeek:it.w,showWeek:it.w,jsWeek:0,iqcFiles:files,iqcFolderName:it.n,jsFiles:[],jsFolderName:"",a19:"",vlrr:"",blocker:"",ngReason:"",issueList:null,issueAssets:null,
+  const r=wrBuild({S,week:it.w,iqcWeek:it.w,showWeek:it.w,jsWeek:0,iqcFiles:files,iqcFolderName:it.n,jsFiles:[],jsFolderName:"",a19:"",vlrr:"",blocker:"",ngReason:"",issueList:null,issueAssets:null,lite:true,
     slides:{s1:false,iqc:false,js:false,newPage:false,summary:false,detail:false},today:new Date()});
   if(!r.iq||!r.iq.results||!r.iq.results.length)throw new Error((r.checks||[]).filter(c=>!c[0]).map(c=>c[1]).join(" · ")||"no IQC data");
-  const iq=r.iq,show=iq.week,weeks=[...new Set(iq.results.flatMap(([,res])=>Object.keys(res.in_lots).map(Number)))].sort((x,z)=>x-z).filter(w=>show==null||w<=show).filter(w=>iq.results.some(([,res])=>res.in_lots[w]!=null));
-  return {it,iq,show,weeks,misses:(r.checks||[]).filter(c=>!c[0]&&/^IQC/.test(c[1])).map(c=>c[1])}}
+  const iq={week:r.iq.week,results:r.iq.results},show=iq.week,weeks=[...new Set(iq.results.flatMap(([,res])=>Object.keys(res.in_lots).map(Number)))].sort((x,z)=>x-z).filter(w=>show==null||w<=show).filter(w=>iq.results.some(([,res])=>res.in_lots[w]!=null));
+  const out={iq,show,weeks,misses:(r.checks||[]).filter(c=>!c[0]&&/^IQC/.test(c[1])).map(c=>c[1])};
+  try{C[sig]=out;const keys=Object.keys(C);while(keys.length>20)delete C[keys.shift()];localStorage.setItem("vqaLrrCache",JSON.stringify(C))}catch(e){}
+  return Object.assign({it},out)}
 function lrrSvg(pts,target,labels,W){   // simple line chart drawn at the panel's real width: pts = [value|null], labels = week numbers
   W=Math.max(480,Math.round(W||760));const H=220,L=46,R=34,T=14,B=28,vals=pts.filter(v=>v!=null),mx=Math.max(target||0,...vals,0.1)*1.2,x=i=>L+(labels.length<2?0:i*(W-L-R)/(labels.length-1)),y=v=>T+(H-T-B)*(1-v/mx);
   const ticks=[0,mx/3,mx*2/3,mx].map(v=>Math.round(v*100)/100);let path="",area="",first=null,last=null;
@@ -1435,7 +1444,7 @@ async function renderLrr(){const el=$("secLrr");
     try{LR.list=await lrrWeeks(wrDir.iqc)}catch(e){el.innerHTML=`<div class="panel"><b>Couldn't read the LRR Report folder.</b><p class="days">${esc(e.message)}</p></div>`;return}
     if(!LR.list.length){el.innerHTML=`<div class="panel"><b>No week folders in "${esc(wrDir.iqc.name)}".</b><p class="days">Expected e.g. LRR Report › 2026 › WK 53.</p></div>`;LR.list=null;return}LR.sel=0}
   const it=LR.list[LR.sel],key=it.y+"-"+it.w;
-  if(!LR.cache[key]){el.innerHTML=`<p class="days">Reading ${esc(it.n)} (${it.y})…</p>`;try{LR.cache[key]=await lrrLoad(it)}catch(e){console.error(e);LR.cache[key]={err:e.message,it}}}
+  if(!LR.cache[key]){if(!LR.pend[key])el.innerHTML="";el.innerHTML=`<p class="days">Reading the LRR files in ${esc(it.n)} (${it.y})… The first time a week is opened this can take a little while (OneDrive may need to download the files); after that it opens straight away.</p>`;await lrrGet(it);if(section!=="lrr"||LR.list[LR.sel]!==it)return}
   lrrDraw(LR.cache[key])}
 function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value="${i}"${i===LR.sel?" selected":""}>WK${String(x.w).padStart(2,"0")} ${x.y}${i===0?" (newest)":""}</option>`).join("");
   const head=w=>`<div class="js-h"><h2>${esc(teamBU)} LRR – Week ${w}</h2><span class="days">From ${esc(wrDir.iqc.name)} › ${D.it.y} › ${esc(D.it.n)} &nbsp;<select id="lrWk" aria-label="Week">${opts}</select></span></div>`;
@@ -2672,11 +2681,12 @@ function wrBuild(inp){
     results.forEach(([name,res])=>{const lots=show?res.in_lots[show]:null;if(lots===null||lots===undefined){lines.push(`${name}: no data`);if(show)check(false,`IQC ${name}: no data for WK${show}`);return}
       const rej=res.rej_lot[show]||0;ti+=lots;tr+=rej;lines.push(`${name}: ${fmtComma(lots)} lots, ${fmtComma(rej)} reject (${pyFixed(rej/lots*100,2)}%)`);if(lots)per[name]=rej/lots*100});
     if(inp.iqcFolderName)check(true,`IQC folder used: ${inp.iqcFolderName}`);
-    let picture=null;try{if(results.length)picture=iqcChartPicture(results,IQ,weeks,show)}catch(e){check(false,`IQC: could not draw the charts (${e.message})`)}
+    let picture=null;try{if(results.length&&!inp.lite)picture=iqcChartPicture(results,IQ,weeks,show)}catch(e){check(false,`IQC: could not draw the charts (${e.message})`)}
     iq={week:show,ca:ti?tr/ti*100:null,lines,per,picture,results,rej:mil,rejRw,rw};
   }
   /* ---- JS ---- */
   let jsr=null;
+  if(inp.lite)return {iq,checks};   // LRR page: only the IQC numbers, no slides or pictures
   {const J=S.js;const files=(inp.jsFiles||[]).filter(f=>wrIsData(f.name)&&f.name.toUpperCase().includes(String(J.nameWord||"").toUpperCase()));
     const byWeek={};files.forEach(f=>{const w=wrFileWeek(f.name);if(w!==null)(byWeek[w]=byWeek[w]||[]).push(f)});
     if(!byWeek[inp.jsWeek])check(false,`JS: no file for week ${inp.jsWeek} in ${inp.jsFolderName||"the JS folder"} (e.g. JS_Week${inp.jsWeek}.xlsx)`);
