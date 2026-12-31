@@ -57,6 +57,16 @@ h1{font-size:20px;font-weight:600;margin:0}
 .js-t input.jn{min-height:30px;font-size:13px;width:180px;padding:0 6px;border:1px solid var(--line2);border-radius:6px}
 .jred{color:var(--danger);font-weight:600}.jamb{color:#9a5a00;font-weight:600}
 .lrr-t th,.lrr-t td,.lrr-t td.n{text-align:center}.lrr-t th:first-child,.lrr-t td:first-child{text-align:left}
+.jse{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:14px;align-items:start}@media(max-width:900px){.jse{grid-template-columns:1fr}}
+.jse-pv{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:10px}.jse-pv img{width:100%;height:auto;border:1px solid var(--line);border-radius:6px;display:block}
+.jse-card{border:1px solid var(--line);border-left:4px solid #e8a33d;border-radius:0 12px 12px 0;background:var(--card);padding:12px 14px}
+.jse-h{font-size:14px;font-weight:600;color:#8a5a00;margin:12px 0 5px}.jse-h:first-child{margin-top:0}
+.jse-row{display:flex;gap:6px;align-items:flex-start;margin-bottom:5px}.jse-row>span{color:#8a5a00;margin-top:7px;font-size:13px}
+.jse-row textarea{flex:1;min-height:34px;resize:vertical;font:inherit;font-size:14px;line-height:1.4;padding:5px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--bg)}
+.jse-x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:14px;padding:6px 4px}.jse-x:hover{color:var(--danger)}
+.jse-add{border:0;background:none;color:var(--accent);cursor:pointer;font-size:13px;padding:2px 0 2px 18px}
+a.btn{text-decoration:none}
+.jse-tag{font-size:12px;background:#faeeda;color:#633806;padding:3px 8px;border-radius:6px;align-self:center}
 .jsdl{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);font-size:13px;margin:10px 0}.jsdl dt,.jsdl dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line)}.jsdl dt{color:var(--sub)}.jsdl dd{overflow-wrap:anywhere}
 .bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer;font-size:15px;font-weight:600;padding:10px 20px;line-height:1.2;display:flex;align-items:center;gap:6px}.menu>summary[aria-label]{padding:10px 14px}.menu>summary::-webkit-details-marker{display:none}
@@ -1374,7 +1384,7 @@ function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter
   const G=JSG.map((g,i)=>{const a=cur.filter(r=>r.g===i);return {i,g,a,amt:sum(a)}});
   el.innerHTML=`<div class="js-h"><h2>${esc(teamBU)} JS stock – Week ${D.f.w}</h2><span class="days">From ${esc(wrDir.js.name)} › ${esc(D.f.n)}${D.prev?` · compared with ${esc(D.prev.n)}`:" · no older file to compare"} &nbsp;<select id="jsWk" aria-label="Week">${yrs}</select></span></div>
   <div class="js-tabs">${["All",...busAll].map(b=>`<button class="btn small" data-bu="${esc(b)}" aria-pressed="${JS.bu===b}">${b==="All"?"All BUs":esc(b)}</button>`).join("")}<span style="flex:1"></span>${D.pics?`<button class="btn small" id="jsPicBtn" aria-expanded="${JS.pic}">Weekly report picture ${JS.pic?"▴":"▾"}</button>`:""}</div>
-  ${JS.pic&&D.pics?`<div class="panel" style="margin-bottom:12px">${(JS.bu==="All"?busAll:[JS.bu]).filter(b=>D.pics[b]).map(b=>`<h3 style="margin:4px 0 6px">${esc(b)}</h3><img src="${D.pics[b].url}" alt="JS stock picture for ${esc(b)}" style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px"><p class="days" style="margin:6px 0 14px">${esc(D.paras[b]||"")}</p><div style="display:flex;gap:8px;margin-bottom:12px"><a class="btn small" download="${esc(teamBU)}_JS_${esc(b)}_WK${D.f.w}.png" href="${D.pics[b].url}">Save picture</a><button class="btn small" data-jsedit="${esc(b)}">Edit summary</button>${JS_EDITS[jsEditKey(D.f.w,b)]?'<span class="days" style="align-self:center">edited</span>':""}</div><div id="jsEd_${esc(b)}"></div>`).join("")}</div>`:""}
+  ${JS.pic&&D.pics?`<div class="panel" style="margin-bottom:12px">${(JS.bu==="All"?busAll:[JS.bu]).filter(b=>D.pics[b]).map(b=>`<div id="jsBu_${esc(b)}"><h3 style="margin:4px 0 6px">${esc(b)}</h3><img src="${D.pics[b].url}" alt="JS stock picture for ${esc(b)}" style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px"><p class="days" style="margin:6px 0 14px">${esc(D.paras[b]||"")}</p><div style="display:flex;gap:8px;margin-bottom:12px"><a class="btn small" download="${esc(teamBU)}_JS_${esc(b)}_WK${D.f.w}.png" href="${D.pics[b].url}">Save picture</a><button class="btn small" data-jsedit="${esc(b)}">Edit summary</button>${JS_EDITS[jsEditKey(D.f.w,b)]?'<span class="jse-tag">Edited · used in the weekly report too</span>':""}</div></div>`).join("")}</div>`:""}
   <div class="js-read"><div><b>${jsMoney(sum(cur))}</b><span>Amount on hold</span></div><div><b>${jsN(cur).toLocaleString()}</b><span>Items (P/N) · ${pcs(cur).toLocaleString()} pcs</span></div>${tile("old",jsN(oldR),`Over ${D.old} days · ${jsMoney(sum(oldR))}`,oldR.length)}${tile("soon",jsN(soon),`Pass ${D.old} d within ${D.soon} d`)}${tile("noact",jsN(na),`No action · ${jsMoney(sum(na))}`,na.length)}</div>
   <div class="js-prio"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px"><b>Stock priority</b><span class="days">Old = over ${D.old} days · High = ${jsMoney(D.high)} or more</span></div>
     <div class="js-bar">${G.filter(x=>x.amt>0).map(x=>`<button data-g="${x.i}" style="flex:${x.amt} 1 0;background:${x.g[2]};${x.i===3?"color:#333":""}" aria-label="${x.g[0]} ${Math.round(x.amt/tot*100)}%">${x.amt/tot>.06?Math.round(x.amt/tot*100)+"%":""}</button>`).join("")}</div>
@@ -1409,21 +1419,40 @@ function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter
     const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=H.map((h,i)=>({wch:[5,10,6,16,16,30,14,14,8,10,10,22,40,40][i]}));ws["!autofilter"]={ref:ws["!ref"]};
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"JS stock");XLSX.writeFile(wb,`${teamBU}_JS_stock_WK${D.f.w}${JS.bu==="All"?"":"_"+JS.bu}.xlsx`);toast("Excel downloaded")};
 }
-function jsEditor(D,bu){const box=$("jsEd_"+bu);if(!box||!D.run)return;if(box.innerHTML){box.innerHTML="";return}
+function jsEditor(D,bu){const box=$("jsBu_"+bu);if(!box||!D.run)return;
   const d=D.run.drv.filter(r=>r.BU===bu),df=D.run.cur.filter(r=>r.BU===bu);df.hasAction=D.run.cur.hasAction;
-  const auto=jsSummaryQA(D.run.t1,bu,d,df,D.J),key=jsEditKey(D.f.w,bu),e=JS_EDITS[key]||{},cur=e.sum||auto;
-  const lines=t=>String(t||"").replace(/\.$/,"").split("; ").map(x=>x.trim()).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join("\n");
-  box.innerHTML=`<div class="panel" style="margin:-4px 0 14px;background:var(--bg)"><b>Edit ${esc(bu)} summary</b><p class="days" style="margin:2px 0 10px">Change the text, then press Update picture. Main factor and Note: one point per line. The weekly report uses the same text.</p>
-    <label class="days" for="jeO_${esc(bu)}">Overview</label><textarea id="jeO_${esc(bu)}" rows="2" style="width:100%">${esc(String(cur[0]).replace(/\.$/,""))}</textarea>
-    <label class="days" for="jeM_${esc(bu)}">Main factor</label><textarea id="jeM_${esc(bu)}" rows="3" style="width:100%">${esc(lines(cur[1]))}</textarea>
-    <label class="days" for="jeN_${esc(bu)}">Note</label><textarea id="jeN_${esc(bu)}" rows="3" style="width:100%">${esc(lines(cur[2]))}</textarea>
-    <label class="days" for="jeP_${esc(bu)}">Text under the picture</label><textarea id="jeP_${esc(bu)}" rows="3" style="width:100%">${esc(D.paras[bu]||"")}</textarea>
-    <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" id="jeGo_${esc(bu)}">Update picture</button><button class="btn" id="jeRs_${esc(bu)}">Back to automatic text</button><button class="btn" id="jeX_${esc(bu)}">Close</button></div></div>`;
-  const join=id=>$(id).value.split("\n").map(x=>x.trim().replace(/[.;]+$/,"")).filter(Boolean).join("; ");
-  const redraw=()=>{const p=jsPictures(D.run.t1,D.run.cur,D.run.drv,{...D.J,_week:D.f.w});D.pics[bu]=p[bu];const e2=JS_EDITS[key];D.paras[bu]=e2&&e2.para?e2.para:D.autoParas[bu];jsDraw(D)};
-  $("jeGo_"+bu).onclick=()=>{const o=$("jeO_"+bu).value.trim().replace(/\.$/,"");JS_EDITS[key]={sum:[(o||" ")+".",join("jeM_"+bu)||"–",join("jeN_"+bu)||"–"],para:$("jeP_"+bu).value.trim()===String(D.autoParas[bu]||"").trim()?"":$("jeP_"+bu).value.trim()};jsSaveEdits();redraw();toast("Picture updated")};
-  $("jeRs_"+bu).onclick=()=>{delete JS_EDITS[key];jsSaveEdits();redraw();toast("Back to the automatic text")};
-  $("jeX_"+bu).onclick=()=>{box.innerHTML=""}}
+  const auto=jsSummaryQA(D.run.t1,bu,d,df,D.J),key=jsEditKey(D.f.w,bu);
+  const pts=t=>String(t||"").replace(/\.$/,"").split("; ").map(x=>x.trim()).filter(x=>x&&x!=="–").map(x=>x[0].toUpperCase()+x.slice(1));
+  const A={ov:String(auto[0]).replace(/\.$/,""),mf:pts(auto[1]),nt:pts(auto[2]),para:String(D.autoParas[bu]||"")};
+  const e=JS_EDITS[key];const S0=e&&e.sum?{ov:String(e.sum[0]).replace(/\.$/,"").trim(),mf:pts(e.sum[1]),nt:pts(e.sum[2]),para:e.para||A.para}:{...A,mf:[...A.mf],nt:[...A.nt]};
+  const st={ov:S0.ov,mf:[...S0.mf],nt:[...S0.nt],para:S0.para};
+  const rowH=(k,i,v)=>`<div class="jse-row"><span>•</span><textarea rows="1" data-k="${k}" data-i="${i}" aria-label="${k==="mf"?"Main factor":"Note"} point ${i+1}">${esc(v)}</textarea><button class="jse-x" data-del="${k}" data-i="${i}" aria-label="Remove this point" title="Remove">✕</button></div>`;
+  const listH=k=>st[k].map((v,i)=>rowH(k,i,v)).join("")+`<button class="jse-add" data-add="${k}">+ Add point</button>`;
+  const same=()=>st.ov.trim()===A.ov.trim()&&JSON.stringify(st.mf.map(x=>x.trim()).filter(Boolean))===JSON.stringify(A.mf)&&JSON.stringify(st.nt.map(x=>x.trim()).filter(Boolean))===JSON.stringify(A.nt)&&st.para.trim()===A.para.trim();
+  const draw=()=>{box.innerHTML=`<div class="panel" style="background:var(--bg);margin-bottom:14px">
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px"><b style="font-size:16px">Edit ${esc(bu)} summary – WK${D.f.w}</b><span class="jse-tag" id="jseTag"${same()?' hidden':''}>Edited · used in the weekly report too</span></div>
+    <div class="jse"><div class="jse-pv"><div class="days" style="margin-bottom:6px">Preview – updates while you type</div><img id="jsePic" src="${D.pics[bu].url}" alt="JS stock picture for ${esc(bu)}"><p class="days" id="jsePara" style="margin:8px 0 0">${esc(st.para)}</p></div>
+      <div class="jse-card"><div class="jse-h">Overview</div><div class="jse-row"><textarea rows="2" data-k="ov" aria-label="Overview">${esc(st.ov)}</textarea></div>
+        <div class="jse-h">Main factor</div><div id="jseMf">${listH("mf")}</div>
+        <div class="jse-h">Note</div><div id="jseNt">${listH("nt")}</div>
+        <details style="margin-top:12px"><summary class="days" style="cursor:pointer">Text under the picture</summary><div class="jse-row" style="margin-top:6px"><textarea rows="4" data-k="para" aria-label="Text under the picture">${esc(st.para)}</textarea></div></details></div></div>
+    <div class="row" style="margin-top:12px"><button class="btn" id="jseReset">↺ Back to automatic</button><button class="btn" id="jseDone">Done</button><a class="btn primary" id="jseSave" download="${esc(teamBU)}_JS_${esc(bu)}_WK${D.f.w}.png" href="${D.pics[bu].url}">Save picture</a></div></div>`;
+    box.querySelectorAll("textarea").forEach(fit);bind()};
+  const fit=t=>{t.style.height="auto";t.style.height=Math.max(34,t.scrollHeight+2)+"px"};
+  let tm=null;const apply=()=>{clearTimeout(tm);tm=setTimeout(flush,350)};const flush=()=>{tm=null;
+      if(same())delete JS_EDITS[key];else{const mf=st.mf.map(x=>x.trim().replace(/[.;]+$/,"")).filter(Boolean),nt=st.nt.map(x=>x.trim().replace(/[.;]+$/,"")).filter(Boolean);
+        JS_EDITS[key]={sum:[(st.ov.trim().replace(/\.$/,"")||" ")+".",mf.join("; ")||"–",nt.join("; ")||"–"],para:st.para.trim()===A.para.trim()?"":st.para.trim()}}
+      jsSaveEdits();const p=jsPictures(D.run.t1,D.run.cur,D.run.drv,{...D.J,_week:D.f.w});D.pics[bu]=p[bu];D.paras[bu]=st.para.trim()||A.para;
+      if($("jsePic")){$("jsePic").src=p[bu].url;$("jseSave").href=p[bu].url;$("jsePara").textContent=D.paras[bu];$("jseTag").hidden=same()}};
+  const bind=()=>{
+    box.querySelectorAll("textarea[data-k]").forEach(t=>t.oninput=()=>{const k=t.dataset.k;if(k==="mf"||k==="nt")st[k][+t.dataset.i]=t.value;else st[k]=t.value;fit(t);apply()});
+    box.querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>{st[b.dataset.del].splice(+b.dataset.i,1);redrawList(b.dataset.del);apply()});
+    box.querySelectorAll("[data-add]").forEach(b=>b.onclick=()=>{const k=b.dataset.add;st[k].push("");redrawList(k);const ts=$(k==="mf"?"jseMf":"jseNt").querySelectorAll("textarea");ts[ts.length-1].focus()});
+    $("jseReset").onclick=()=>{st.ov=A.ov;st.mf=[...A.mf];st.nt=[...A.nt];st.para=A.para;delete JS_EDITS[key];jsSaveEdits();draw();apply();toast("Back to the automatic text")};
+    $("jseDone").onclick=()=>{if(tm){clearTimeout(tm);flush()}jsDraw(D)};
+    $("jseSave").onclick=e=>{if(tm){clearTimeout(tm);flush()}}};
+  const redrawList=k=>{const el=$(k==="mf"?"jseMf":"jseNt");el.innerHTML=listH(k);el.querySelectorAll("textarea").forEach(fit);bind()};
+  draw();box.scrollIntoView({behavior:"smooth",block:"start"})}
 function jsDetail(r,D){const n=jsNotes[r.k]||{},raw=r.raw||{};
   $("jsdBody").innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span class="jsg" style="--c:${JSG[r.g][2]}"><i></i>${JSG[r.g][0]} priority</span><button class="btn" id="jsdX">Close</button></div>
   <h2 style="margin:8px 0 2px;overflow-wrap:anywhere">${esc(r.part)} <button class="jstar" id="jsdF" aria-pressed="${!!n.flag}" aria-label="Flag for buyer meeting" style="font-size:26px">★</button></h2>
