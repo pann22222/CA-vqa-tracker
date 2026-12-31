@@ -2586,8 +2586,8 @@ function drawTopJS(c,df,buColor,x,y,w,h,d,J){
       c.text(x+w-0.15,ry+0.245,tag,{fontsize:6.5,ha:"right",weight:s.STATUS!=="Same"?"bold":"normal",color:col})}});
   if(top.length){const tot=sum(df,r=>r.amt)||1,share=sum(top,r=>r.amt)/tot,nOld=top.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays).length;
     const rc={};top.forEach(r=>{const k=_clean(r.reason);if(k)rc[k]=(rc[k]||0)+1});const topR=Object.entries(rc).sort((a,b)=>b[1]-a[1])[0];c.rect(x+0.15,y+h-0.40,w-0.30,0.28,"#efeeea",0.005);
-    const parts=[[`Top ${top.length} = ${fmtPct(share)} of stock`,JSC.INK],[`${nOld} over ${J.oldDays} d`,nOld?JSC.UP_RED_TEXT:JSC.INK],[topR?`mostly ${_short(topR[0],18)}`:"no reason recorded",JSC.INK]];
-    let tx=x+0.24;parts.forEach(([t,col],i)=>{const s=t+(i<2?"  ·  ":"");c.text(tx,y+h-0.26,s,{fontsize:6.8,weight:"bold",color:col});tx+=c.measure(s,6.8,"bold")})}
+    const parts=[[`Top ${top.length} = ${fmtPct(share)} of stock`,JSC.INK],[`${nOld} over ${J.oldDays} d`,nOld?JSC.UP_RED_TEXT:JSC.INK],...(topR?[[`mostly ${_short(topR[0],18)}`,JSC.INK]]:[])];
+    let tx=x+0.24;parts.forEach(([t,col],i)=>{const s=t+(i<parts.length-1?"  ·  ":"");c.text(tx,y+h-0.26,s,{fontsize:6.8,weight:"bold",color:col});tx+=c.measure(s,6.8,"bold")})}
 }
 function drawPriorityJS(c,df,x,y,w,h,J){
   c.card(x,y,w,h);const {d,limit}=jsPriority(df,J);const total=sum(d,r=>r.amt)||1;
@@ -2612,7 +2612,7 @@ function drawPriorityJS(c,df,x,y,w,h,J){
     g.slice(0,J.priorityTop).forEach((r,j)=>{const ry=y+2.02+j*0.46;const dsc=_clean(r.desc),part=_clean(r.part);
       c.text(cx,ry,_short(dsc||part,17),{fontsize:6.1,color:JSC.INK});c.text(cx+cw,ry,_fmt(r.amt),{fontsize:6.4,weight:"bold",color:JSC.INK,ha:"right"});
       const inv=_clean(r.inv);c.text(cx,ry+0.13,_short(part,14)+(inv?`  ·  ${_short(inv,14)}`:""),{fontsize:5.3,color:JSC.INK2});c.text(cx+cw,ry+0.13,_pcs(r.qty),{fontsize:5.3,color:JSC.INK2,ha:"right"});
-      const rs=_clean(r.reason);c.text(cx,ry+0.26,rs?_short(rs,24):"No reason recorded",{fontsize:5.3,color:rs?JSC.INK2:JSC.MUTED});   // reject reason (most parts have no next action yet)
+      const rs=_clean(r.reason);if(rs)c.text(cx,ry+0.26,_short(rs,24),{fontsize:5.3,color:JSC.INK2});   // reject reason (most parts have no next action yet)
       c.text(cx+cw,ry+0.26,_days_txt(r.DAYS),{fontsize:6.2,weight:"bold",ha:"right",color:(!isNA(r.DAYS)&&r.DAYS>J.oldDays)?JSC.UP_RED_TEXT:JSC.INK})})});
 }
 function drawDriversJS(c,d,t1,bu,x,y,w,h,J){
