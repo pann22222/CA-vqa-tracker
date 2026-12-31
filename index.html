@@ -66,6 +66,11 @@ h1{font-size:20px;font-weight:600;margin:0}
 .jse-x{border:0;background:none;color:var(--mute);cursor:pointer;font-size:14px;padding:6px 4px}.jse-x:hover{color:var(--danger)}
 .jse-add{border:0;background:none;color:var(--accent);cursor:pointer;font-size:13px;padding:2px 0 2px 18px}
 a.btn{text-decoration:none}
+.jse-top{display:flex;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;gap:10px;padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--line)}
+.jse-btns{display:flex;gap:8px;flex-wrap:wrap}
+.jse-b{display:inline-flex;align-items:center;gap:7px;height:38px;padding:0 16px;border-radius:9px;border:1px solid var(--line2);background:var(--card);color:var(--ink);font:inherit;font-size:14px;font-weight:500;cursor:pointer;text-decoration:none}
+.jse-b:hover{border-color:var(--accent);color:var(--accent)}.jse-b.ghost{border-color:transparent;background:none;color:var(--sub)}.jse-b.ghost:hover{color:var(--accent);background:var(--accent-bg)}
+.jse-b.primary{background:var(--accent);border-color:var(--accent);color:#fff}.jse-b.primary:hover{filter:brightness(1.12);color:#fff}
 .jse-tag{font-size:12px;background:#faeeda;color:#633806;padding:3px 8px;border-radius:6px;align-self:center}
 .jsdl{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);font-size:13px;margin:10px 0}.jsdl dt,.jsdl dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line)}.jsdl dt{color:var(--sub)}.jsdl dd{overflow-wrap:anywhere}
 .bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
@@ -1430,13 +1435,16 @@ function jsEditor(D,bu){const box=$("jsBu_"+bu);if(!box||!D.run)return;
   const listH=k=>st[k].map((v,i)=>rowH(k,i,v)).join("")+`<button class="jse-add" data-add="${k}">+ Add point</button>`;
   const same=()=>st.ov.trim()===A.ov.trim()&&JSON.stringify(st.mf.map(x=>x.trim()).filter(Boolean))===JSON.stringify(A.mf)&&JSON.stringify(st.nt.map(x=>x.trim()).filter(Boolean))===JSON.stringify(A.nt)&&st.para.trim()===A.para.trim();
   const draw=()=>{box.innerHTML=`<div class="panel" style="background:var(--bg);margin-bottom:14px">
-    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;margin-bottom:10px"><b style="font-size:16px">Edit ${esc(bu)} summary – WK${D.f.w}</b><span class="jse-tag" id="jseTag"${same()?' hidden':''}>Edited · used in the weekly report too</span></div>
+    <div class="jse-top"><div><b style="font-size:17px">Edit ${esc(bu)} summary – WK${D.f.w}</b><div style="margin-top:4px"><span class="jse-tag" id="jseTag"${same()?' hidden':''}>Edited · used in the weekly report too</span></div></div>
+      <div class="jse-btns"><button class="jse-b ghost" id="jseReset"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5"/></svg>Back to automatic</button>
+        <button class="jse-b" id="jseDone"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Done</button>
+        <a class="jse-b primary" id="jseSave" download="${esc(teamBU)}_JS_${esc(bu)}_WK${D.f.w}.png" href="${D.pics[bu].url}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Save picture</a></div></div>
     <div class="jse"><div class="jse-pv"><div class="days" style="margin-bottom:6px">Preview – updates while you type</div><img id="jsePic" src="${D.pics[bu].url}" alt="JS stock picture for ${esc(bu)}"><p class="days" id="jsePara" style="margin:8px 0 0">${esc(st.para)}</p></div>
       <div class="jse-card"><div class="jse-h">Overview</div><div class="jse-row"><textarea rows="2" data-k="ov" aria-label="Overview">${esc(st.ov)}</textarea></div>
         <div class="jse-h">Main factor</div><div id="jseMf">${listH("mf")}</div>
         <div class="jse-h">Note</div><div id="jseNt">${listH("nt")}</div>
         <details style="margin-top:12px"><summary class="days" style="cursor:pointer">Text under the picture</summary><div class="jse-row" style="margin-top:6px"><textarea rows="4" data-k="para" aria-label="Text under the picture">${esc(st.para)}</textarea></div></details></div></div>
-    <div class="row" style="margin-top:12px"><button class="btn" id="jseReset">↺ Back to automatic</button><button class="btn" id="jseDone">Done</button><a class="btn primary" id="jseSave" download="${esc(teamBU)}_JS_${esc(bu)}_WK${D.f.w}.png" href="${D.pics[bu].url}">Save picture</a></div></div>`;
+    </div>`;
     box.querySelectorAll("textarea").forEach(fit);bind()};
   const fit=t=>{t.style.height="auto";t.style.height=Math.max(34,t.scrollHeight+2)+"px"};
   let tm=null;const apply=()=>{clearTimeout(tm);tm=setTimeout(flush,350)};const flush=()=>{tm=null;
