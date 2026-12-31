@@ -285,7 +285,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
       <details class="menu"><summary class="btn" aria-label="More actions" title="More">⋯</summary><div class="mlist right" role="menu">
         <button id="reloadBtn" role="menuitem">Reload from Excel</button>
         <button id="changeBtn" role="menuitem">Change folder</button>
-        <button id="teamBtn" role="menuitem">Team name (BU)</button></div></details>
+        <button id="teamBtn" role="menuitem">Team name (BU)</button>
+        <button id="cleanBtn" role="menuitem">Clean up unused photos</button></div></details>
     </div>
   </header>
 
@@ -1453,6 +1454,16 @@ $("delBtn").onclick=async()=>{
   const ok=await commit(()=>{issues=issues.filter(i=>i.id!==id)});closeEditor(true);toast(ok?"Deleted":"Deleted here, but not yet in Excel")
 };
 $("newBtn").onclick=()=>openEditor(null);
+$("cleanBtn").onclick=async()=>{
+  $("cleanBtn").closest("details")?.removeAttribute("open");
+  if(!photosH){toast("Open your tracker folder first");return}
+  if(pendingSave){toast("Please wait until saving is finished, then try again");return}
+  const used=new Set();issues.forEach(i=>(i.photos||[]).forEach(n=>used.add(String(n).trim())));
+  const un=[];try{for await(const [n,h] of photosH.entries())if(h.kind==="file"&&!used.has(n))un.push(n)}catch(e){toast("Could not read the photos folder");return}
+  if(!un.length){toast("No unused photos – the photos folder is already clean");return}
+  if(!(await ask(`${un.length} photo${un.length===1?"":"s"} in the photos folder ${un.length===1?"is":"are"} not used by any issue (for example photos of deleted issues). Delete ${un.length===1?"it":"them"}? This cannot be undone.`)))return;
+  let ok=0;for(const n of un){try{await photosH.removeEntry(n);ok++}catch(e){}}
+  urlCache.clear();toast(ok===un.length?`Deleted ${ok} unused photo${ok===1?"":"s"}`:`Deleted ${ok} of ${un.length} – some could not be deleted`)};
 
 /* ---------- photos (saved as files in the photos folder) ---------- */
 function renderThumbs(){
