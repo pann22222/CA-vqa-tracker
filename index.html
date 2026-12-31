@@ -2240,7 +2240,8 @@ function jsSummaryQA(t1,bu,d,df,J){
   const balanced=!!biggest&&Math.abs(ch)<J.balanceShare*biggest;
   const amtPct=amtLast?ch/amtLast:0,pcsPct=qLast?(qNow-qLast)/qLast:0;
   const amtWord=balanced?"almost unchanged":_trend_word(ch,amtLast);
-  const happened=`Amount ${amtWord}, items ${_trend_word(nNow-nLast,nLast)}, pieces ${_trend_word(qNow-qLast,qLast)}.`;
+  const nAdd=nw.length,nRem=rem.length,iNet=nNow-nLast;
+  const happened=`Amount ${amtWord}, items ${_trend_word(iNet,nLast)}${nAdd||nRem?` (${iNet>0?"+":iNet<0?"−":"±"}${fmtComma(Math.abs(iNet))}: ${fmtComma(nAdd)} added, ${fmtComma(nRem)} removed)`:""}, pieces ${_trend_word(qNow-qLast,qLast)}.`;
   const maxBy=(arr,f)=>arr.reduce((b,x)=>f(x)>f(b)?x:b,arr[0]);
   let why;
   if(!moved.length)why="No item was added, removed or changed.";
