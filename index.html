@@ -2260,7 +2260,8 @@ function jsSummaryQA(t1,bu,d,df,J){
   const passed=df.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays&&r.DAYS<=J.oldDays+7).length;
   const soon=df.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays-J.soonDays&&r.DAYS<=J.oldDays).length;
   const flags=[];
-  if(hiNo)flags.push(`${plural(hiNo)} in High priority (over ${J.oldDays} days + ${_fmt(lim)} or more) ${hiNo===1?"has":"have"} no action recorded`);
+  {const rc={};hi.forEach(r=>{const k=_clean(r.reason);if(k)rc[k]=(rc[k]||0)+(r.amt||0)});const t=Object.entries(rc).sort((a,b)=>b[1]-a[1])[0];
+    if(hi.length&&t)flags.push(`High priority (over ${J.oldDays} days + ${_fmt(lim)} or more): mainly ${_short(t[0],30)} (${_fmt(t[1])})`)}
   if(topOld)flags.push(`${topOld} of the top ${top5.length} items ${topOld===1?"is":"are"} over ${J.oldDays} days`);
   if(passed)flags.push(`${plural(passed)} passed ${J.oldDays} days this week`);
   if(soon)flags.push(`${plural(soon)} will pass ${J.oldDays} days within ${J.soonDays} days`);
@@ -2584,8 +2585,8 @@ function drawTopJS(c,df,buColor,x,y,w,h,d,J){
     const s=st[String(r.part)];if(s){const cv=s.CHANGE;let tag,col;if(s.STATUS==="New"){tag="● New this week";col=JSC.UP_RED_TEXT}else if(s.STATUS==="Changed"){tag=`${cv>0?"▲":"▼"} ${_sd(cv)} this week`;col=chgColor(cv)}else{tag="No change";col=JSC.INK2}
       c.text(x+w-0.15,ry+0.245,tag,{fontsize:6.5,ha:"right",weight:s.STATUS!=="Same"?"bold":"normal",color:col})}});
   if(top.length){const tot=sum(df,r=>r.amt)||1,share=sum(top,r=>r.amt)/tot,nOld=top.filter(r=>!isNA(r.DAYS)&&r.DAYS>J.oldDays).length;
-    const nNo=df.hasAction!==false?top.filter(r=>_clean(r.action)==="").length:0;c.rect(x+0.15,y+h-0.40,w-0.30,0.28,"#efeeea",0.005);
-    const parts=[[`Top ${top.length} = ${fmtPct(share)} of stock`,JSC.INK],[`${nOld} over ${J.oldDays} d`,nOld?JSC.UP_RED_TEXT:JSC.INK],[`${nNo} no action`,nNo?JSC.UP_RED_TEXT:JSC.INK]];
+    const rc={};top.forEach(r=>{const k=_clean(r.reason);if(k)rc[k]=(rc[k]||0)+1});const topR=Object.entries(rc).sort((a,b)=>b[1]-a[1])[0];c.rect(x+0.15,y+h-0.40,w-0.30,0.28,"#efeeea",0.005);
+    const parts=[[`Top ${top.length} = ${fmtPct(share)} of stock`,JSC.INK],[`${nOld} over ${J.oldDays} d`,nOld?JSC.UP_RED_TEXT:JSC.INK],[topR?`mostly ${_short(topR[0],18)}`:"no reason recorded",JSC.INK]];
     let tx=x+0.24;parts.forEach(([t,col],i)=>{const s=t+(i<2?"  ·  ":"");c.text(tx,y+h-0.26,s,{fontsize:6.8,weight:"bold",color:col});tx+=c.measure(s,6.8,"bold")})}
 }
 function drawPriorityJS(c,df,x,y,w,h,J){
@@ -2611,7 +2612,7 @@ function drawPriorityJS(c,df,x,y,w,h,J){
     g.slice(0,J.priorityTop).forEach((r,j)=>{const ry=y+2.02+j*0.46;const dsc=_clean(r.desc),part=_clean(r.part);
       c.text(cx,ry,_short(dsc||part,17),{fontsize:6.1,color:JSC.INK});c.text(cx+cw,ry,_fmt(r.amt),{fontsize:6.4,weight:"bold",color:JSC.INK,ha:"right"});
       const inv=_clean(r.inv);c.text(cx,ry+0.13,_short(part,14)+(inv?`  ·  ${_short(inv,14)}`:""),{fontsize:5.3,color:JSC.INK2});c.text(cx+cw,ry+0.13,_pcs(r.qty),{fontsize:5.3,color:JSC.INK2,ha:"right"});
-      const act=_clean(r.action);c.text(cx,ry+0.26,act?_short(act,24):J.noActionText,{fontsize:5.3,weight:act?"normal":"bold",color:act?JSC.INK2:JSC.UP_RED_TEXT});
+      const rs=_clean(r.reason);c.text(cx,ry+0.26,rs?_short(rs,24):"No reason recorded",{fontsize:5.3,color:rs?JSC.INK2:JSC.MUTED});   // reject reason (most parts have no next action yet)
       c.text(cx+cw,ry+0.26,_days_txt(r.DAYS),{fontsize:6.2,weight:"bold",ha:"right",color:(!isNA(r.DAYS)&&r.DAYS>J.oldDays)?JSC.UP_RED_TEXT:JSC.INK})})});
 }
 function drawDriversJS(c,d,t1,bu,x,y,w,h,J){
