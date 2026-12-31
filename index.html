@@ -34,6 +34,27 @@ h1{font-size:20px;font-weight:600;margin:0}
 .wrsl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:6px 14px;font-size:14px}
 .pickme{outline:3px solid #f0a020;outline-offset:2px}
 .np-l{font-size:13px;font-weight:600;margin:0 0 6px}#npDlg input[type=date]{border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:var(--card)}.np-res{background:#e6f1fb;color:#0c447c;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
+.apph{display:flex;align-items:center;gap:10px}.bubig{background:var(--accent-bg);color:var(--accent);font-size:22px;font-weight:700;border-radius:10px;padding:2px 12px;letter-spacing:.5px}.bubig:empty{display:none}
+.mnav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-6px 0 14px}.mnav button{border:0;background:none;padding:10px 16px;font:inherit;font-size:15px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;border-radius:0}.mnav button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.js-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}.js-h h2{margin:0;font-size:20px}
+.js-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.js-tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
+.js-read{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.js-read>*{background:var(--card);padding:10px 12px;border:0;text-align:left;font:inherit;display:grid;gap:2px;border-radius:0}.js-read button{cursor:pointer}.js-read button[aria-pressed=true]{box-shadow:inset 0 -3px 0 #ff4f00}
+.js-read b{font-size:22px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.js-read span{font-size:12px;color:var(--sub)}.js-read .warn b{color:var(--danger)}
+.js-prio{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:12px}
+.js-bar{display:flex;height:34px;border-radius:7px;overflow:hidden;gap:2px;margin:10px 0;background:var(--line)}.js-bar button{border:0;border-radius:0;padding:0;color:#fff;font-weight:600;font-size:13px;cursor:pointer;min-width:0;overflow:hidden}
+.js-leg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.js-leg button{text-align:left;border:1px solid var(--line);border-top:4px solid var(--c);border-radius:8px;padding:8px 10px;background:var(--card);font:inherit;font-size:13px;cursor:pointer;display:grid;gap:1px}.js-leg button[aria-pressed=true]{outline:2px solid #ff4f00}
+.js-age{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;align-items:center;font-size:13px}.js-age button[aria-pressed=true]{border-color:#ff4f00;box-shadow:inset 0 0 0 1px #ff4f00}
+.js-f{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:8px}.js-f input[type=search]{flex:1 1 220px}
+.js-tw{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:auto;max-height:70vh}
+.js-t{border-collapse:collapse;width:100%;font-size:13px}.js-t th,.js-t td{padding:7px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.js-t th{position:sticky;top:0;background:var(--card);color:var(--sub);font-weight:600;cursor:pointer;z-index:1}
+.js-t td.n{text-align:right;font-variant-numeric:tabular-nums}.js-t td.w{white-space:normal;min-width:170px;max-width:260px}.js-t tbody tr{cursor:pointer}.js-t tbody tr:hover td{background:#f5f6f7}.js-t tr.f td{background:#fff1ea}.js-t tr.rm td{color:var(--mute)}
+.js-t th[aria-sort=ascending]::after{content:" ↑"}.js-t th[aria-sort=descending]::after{content:" ↓"}
+.jsg{display:inline-flex;align-items:center;gap:5px;font-weight:600;font-size:12px}.jsg i{width:9px;height:9px;border-radius:2px;background:var(--c)}
+.jstar{border:0;background:none;font-size:18px;color:var(--line2);cursor:pointer;padding:0 4px}.jstar[aria-pressed=true]{color:#ff4f00}
+.js-t input.jn{min-height:30px;font-size:13px;width:180px;padding:0 6px;border:1px solid var(--line2);border-radius:6px}
+.jred{color:var(--danger);font-weight:600}.jamb{color:#9a5a00;font-weight:600}
+.jsdl{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);font-size:13px;margin:10px 0}.jsdl dt,.jsdl dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line)}.jsdl dt{color:var(--sub)}.jsdl dd{overflow-wrap:anywhere}
 .bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer;font-size:15px;font-weight:600;padding:10px 20px;line-height:1.2;display:flex;align-items:center;gap:6px}.menu>summary[aria-label]{padding:10px 14px}.menu>summary::-webkit-details-marker{display:none}
 .mlist{position:absolute;top:calc(100% + 6px);left:0;z-index:9;background:var(--card);border:1px solid var(--line2);border-radius:10px;box-shadow:0 10px 30px rgba(0,0,0,.12);padding:6px;min-width:220px;display:flex;flex-direction:column}
@@ -272,7 +293,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div id="app" class="hidden">
   <header>
     <div>
-      <h1>VQA material issue tracker <span class="bubadge" id="buBadge"></span></h1>
+      <h1 class="apph"><span class="bubig" id="buBadge"></span><span id="appTitle">VQA tracker</span></h1>
       <div id="sync" class="sync">Not connected</div>
     </div>
     <div class="actions">
@@ -292,6 +313,10 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     </div>
   </header>
 
+  <nav class="mnav" id="mnav" aria-label="Main sections"><button data-s="issues">Issues</button><button data-s="js">JS stock</button><button data-s="lrr">LRR</button></nav>
+  <section id="secLrr" class="hidden"></section>
+  <section id="secJs" class="hidden"></section>
+  <div id="secIssues">
   <section class="att" id="att"></section>
   <section class="toolbar">
     <div class="tabs" id="tabs" role="tablist"><button data-v="board">Board</button><button data-v="table">Table</button><button data-v="dash">Dashboard</button><button data-v="tasks">Tasks</button></div>
@@ -312,6 +337,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
       <div class="panel"><h3>Open issues by defect type</h3><div id="chDefect"></div></div>
     </div>
   </section>
+  </div>
   </div>
 </div>
 
@@ -342,6 +368,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div id="npRes" aria-live="polite" aria-atomic="true" class="np-res"></div>
   <div class="row"><button class="btn" id="npCancel">Cancel</button><button class="btn primary" id="npGo">Download summary</button></div>
 </div></div>
+<div class="dialog" id="jsdDlg"><div class="box" id="jsdBody" style="max-width:760px;width:94vw;max-height:92vh;overflow:auto"></div></div>
 <div class="dialog" id="tdDlg" style="z-index:30"><div class="box" style="max-width:400px">
   <h3 style="margin:0 0 4px;font-size:16px">Delete this task?</h3>
   <p id="tdText" class="days" style="margin:0 0 14px;font-size:14px"></p>
@@ -827,7 +854,12 @@ function openWeekDlg(){const c=wkCfg(),opt=WK_DAYS.map((d,i)=>`<option value="${
   $("wkCancel").onclick=()=>$("wkDlg").classList.remove("open");
   $("wkOk").onclick=()=>{lsSet("vqaWeekRange",JSON.stringify(show()));$("wkDlg").classList.remove("open");render()};
   $("wkDlg").classList.add("open")}
+let section=ls("vqaSec","issues");
+function secNav(){$("mnav").querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.s===section);b.onclick=()=>{section=b.dataset.s;lsSet("vqaSec",section);render()}});
+  $("secIssues").classList.toggle("hidden",section!=="issues");$("secJs").classList.toggle("hidden",section!=="js");$("secLrr").classList.toggle("hidden",section!=="lrr");
+  $("appTitle").textContent=`${teamBU} VQA tracker`;$("newBtn").textContent=`+ New ${teamBU} issue`}
 function render(){
+  secNav();if(section==="js"){renderJs();return}if(section==="lrr"){renderLrr();return}
   issues.forEach(i=>{if(STATUS_MERGE[i.status])i.status=STATUS_MERGE[i.status]});
   const open=issues.filter(isOpen);
   const closedN=issues.length-open.length,sevN=v=>open.filter(i=>i.severity===v).length;
@@ -1143,7 +1175,7 @@ async function readExcel(){
     hd.forEach((h,ci)=>{const f=FIELDS.find(x=>x[1]===String(h).trim());if(!f||!(f[0] in CHOICES))return;const vals=[];
       for(let r=1;r<aoa.length;r++){const v=String(aoa[r][ci]??"").trim();if(!v)break;vals.push(v)}if(vals.length)CHOICES[f[0]]=vals})}
   CHOICES.status=[...new Set(CHOICES.status.filter(v=>v!=="New").map(v=>STATUS_MERGE[v]||v))];   // "New" is no longer used (new issues start as Verifying)
-  tasks=readTasks();readTeamSettings();
+  tasks=readTasks();jsNotes=readJsNotes();readTeamSettings();
   const rows=XLSX.utils.sheet_to_json(ws,{defval:""});
   return rows.map(r=>{const o={};FIELDS.forEach(([k,label,t])=>{if(t==="calc")return;let v=r[label];if(t==="date")v=toISO(v);else if(t==="number")v=(v===""||v==null)?"":+v;else v=v instanceof Date?toISO(v):String(v??"").trim();o[k]=v});
     if(STATUS_MERGE[o.status])o.status=STATUS_MERGE[o.status];   // old names become "Waiting for supplier" (saved that way next time)
@@ -1188,8 +1220,9 @@ async function writeExcel(){
       old.sort().reverse().slice(5).forEach(n=>b.removeEntry(n).catch(()=>{}))}catch(e){}}
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,buildSheet([...issues].sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9))),"VQA Issues");   // rows: Critical, then Major, then Minor (same order as before inside each)
-  (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues"&&n!=="Tasks"&&n!=="Settings").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
+  (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues"&&n!=="Tasks"&&n!=="Settings"&&n!=="JS notes").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
   if(tasks.length||(wbOrig&&wbOrig.Sheets["Tasks"]))XLSX.utils.book_append_sheet(wb,tasksSheet(),"Tasks");
+  if(Object.keys(jsNotes).length||(wbOrig&&wbOrig.Sheets["JS notes"]))XLSX.utils.book_append_sheet(wb,jsNotesSheet(),"JS notes");
   XLSX.utils.book_append_sheet(wb,settingsSheet(),"Settings");
   const buf=XLSX.write(wb,{bookType:"xlsx",type:"array",cellDates:true});
   const w=await fileH.createWritable();await w.write(buf);await w.close();
@@ -1270,6 +1303,108 @@ function openNewPage(){
     $("npGo").disabled=true;const ok=await exportDeck(L,{week:isWk?weekDefault():`${a}_${b}`,summary:false,detail:false,newPage:true,newList:L,newTitle:title,newRange:[a,b],newWeekLabel:isWk?weekDefault():"",newFilter:i=>!cusOff.has(cusOf(i))&&(chosen.includes(i.severity)||(!["Critical","Major","Minor"].includes(i.severity)&&chosen.length===3)),newCustomer:(()=>{const c=[...new Set(L.map(cusOf))];return cusOff.size&&c.length<=2?c.join(", "):""})(),newLayout:lay,prevCount,prevLabel:isWk?"last week":"previous period",tag:"NewIssues_"+todayISO()});$("npGo").disabled=false;
     if(ok){$("npDlg").classList.remove("open");toast("Summary downloaded")}};
   draw();$("npDlg").classList.add("open")}
+/* ---------- JS stock page (reads CA Database > JS data; flags + notes in the "JS notes" sheet) ---------- */
+let jsNotes={};   // part no. (upper case) -> {flag, note, t}
+function readJsNotes(){const ws=wbOrig&&wbOrig.Sheets["JS notes"];if(!ws)return {};const o={};
+  XLSX.utils.sheet_to_json(ws,{defval:""}).forEach(r=>{const k=String(r["Part no."]||"").trim().toUpperCase();if(k)o[k]={flag:/^(★|yes|y|1|true)$/i.test(String(r["Flag"]).trim()),note:String(r["Note"]||""),t:String(r["Updated"]||"")}});return o}
+function jsNotesSheet(){const aoa=[["Part no.","Flag","Note","Updated"]];Object.keys(jsNotes).sort().forEach(k=>{const n=jsNotes[k];if(n.flag||n.note)aoa.push([k,n.flag?"★":"",n.note||"",n.t||""])});
+  const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=[{wch:18},{wch:6},{wch:60},{wch:12}];return ws}
+async function dataDirs(){if(!wrS){try{wrS=await wrLoadSettings()}catch(e){wrS=null}}
+  const au=await wrAuto();for(const k of ["iqc","js","gvqa"]){const man=await wrIdbGet("wrm_"+k);wrDir[k]=man||(au[k]&&au[k][0])||wrDir[k]||await wrIdbGet("wr_"+k)}}
+const JSG=[["High","old + high amount","#d03b3b"],["Medium","high amount, not old yet","#e8a33d"],["Low value","old, low amount","#8a8984"],["Normal","not old, low amount","#d6d5cf"]];
+const JSA=[[0,30,"0–30 d"],[31,60,"31–60 d"],[61,90,"61–90 d"],[91,1e9,"Over 90 d"]];
+const JS={list:null,sel:null,cache:{},bu:"All",grp:"",age:"",quick:"",q:"",fa:"",fb:"",st:"cur",sort:null,page:0,pic:false,err:""};
+const jsKey=v=>String(v??"").replace(/^'/,"").trim().toUpperCase();
+const jsBlank=v=>{const t=String(v??"").trim().toLowerCase();return !t||["nan","na","n/a","#n/a","-","--","none","null"].includes(t)};
+const jsMoney=v=>"$"+Math.round(v||0).toLocaleString();
+async function jsFiles(root,word){const out=[];const add=async(d,y)=>{for await(const [n,h] of d.entries()){if(h.kind!=="file"||!wrIsData(n)||n.startsWith("~$")||!n.toUpperCase().includes(word))continue;const w=wrFileWeek(n);if(w!==null)out.push({y,w,n,h})}};
+  const yrs=[];for await(const [n,h] of root.entries())if(h.kind==="directory"&&/^(19|20)\d\d$/.test(n.trim()))yrs.push([+n.trim(),h]);
+  for(const [y,h] of yrs)await add(h,y);await add(root,isoYear(new Date()));
+  return out.sort((a,b)=>(b.y*100+b.w)-(a.y*100+a.w)||b.n.localeCompare(a.n))}
+async function jsLoad(i){const J=wrS.js,f=JS.list[i],prev=JS.list.slice(i+1).find(x=>x.y*100+x.w<f.y*100+f.w),today=new Date();
+  const read=async x=>{const file=await x.h.getFile();return wrRecords(wrSheet(wrReadBook(await file.arrayBuffer(),x.n),/\.csv$/i.test(x.n)?0:J.sheet))};
+  const curRows=await read(f),lastRows=prev?await read(prev):null;
+  const cur=jsPrepare(curRows,J,today),last=lastRows?jsPrepare(lastRows,J,today):[];
+  cur.forEach(r=>{r.raw=curRows[r._i];r.st="cur"});const inCur=new Set(cur.map(r=>jsKey(r.part)));
+  const rm=last.filter(r=>!inCur.has(jsKey(r.part))).map(r=>Object.assign(r,{raw:lastRows[r._i],st:"rm"}));
+  let pics=null,paras={};if(lastRows){try{const r=jsRun(curRows,lastRows,J,`WK${f.w}`,today);pics=jsPictures(r.t1,r.cur,r.drv,J);paras=r.paragraphs}catch(e){console.error(e)}}
+  const old=J.oldDays||90,high=J.highAmount||5000;
+  [...cur,...rm].forEach(r=>{const o=r.DAYS!=null&&r.DAYS>old,h=r.amt>=high;r.g=o&&h?0:h?1:o?2:3;r.ag=r.DAYS==null?-1:JSA.findIndex(([lo,hi])=>Math.max(r.DAYS,0)>=lo&&r.DAYS<=hi);r.k=jsKey(r.part);r.noAct=jsBlank(r.action)});
+  return {f,prev,rows:[...cur,...rm],pics,paras,old,high,soon:J.soonDays||14}}
+async function renderJs(){const el=$("secJs");
+  if(!JS.list){el.innerHTML=`<p class="days">Reading ${esc(teamBU)} JS data…</p>`;await dataDirs();
+    if(!wrS){el.innerHTML=`<div class="panel"><b>No weekly_settings.json in your tracker folder yet.</b><p class="days">Open Reports → Weekly report once and load the settings file – the JS stock page uses the same settings (plant → BU, old days, high amount).</p></div>`;return}
+    if(!wrDir.js){el.innerHTML=`<div class="panel"><b>No JS data folder found.</b><p class="days">Put a folder named "JS data" in ${esc(dirH?dirH.name:"your tracker folder")} (JS data › 2026 › JS_Week53.xlsx), or choose it in Reports → Weekly report.</p></div>`;return}
+    try{JS.list=await jsFiles(wrDir.js,String(wrS.js.nameWord||"JS").toUpperCase())}catch(e){el.innerHTML=`<div class="panel"><b>Couldn't read the JS data folder.</b><p class="days">${esc(e.message)}</p></div>`;return}
+    if(!JS.list.length){el.innerHTML=`<div class="panel"><b>No JS files in "${esc(wrDir.js.name)}".</b><p class="days">File names need "JS" and the week number, e.g. JS_Week53.xlsx.</p></div>`;JS.list=null;return}
+    JS.sel=0}
+  const key=JS.list[JS.sel].y+"-"+JS.list[JS.sel].n;
+  if(!JS.cache[key]){el.innerHTML=`<p class="days">Reading ${esc(JS.list[JS.sel].n)}…</p>`;try{JS.cache[key]=await jsLoad(JS.sel)}catch(e){console.error(e);el.innerHTML=`<div class="panel"><b>Couldn't read ${esc(JS.list[JS.sel].n)}.</b><p class="days">${esc(e.message)}</p></div>`;return}}
+  jsDraw(JS.cache[key])}
+function jsDraw(D){const el=$("secJs"),busAll=[...new Set(D.rows.filter(r=>r.st==="cur").map(r=>r.BU))].sort();if(JS.bu!=="All"&&!busAll.includes(JS.bu))JS.bu="All";
+  const inBu=r=>JS.bu==="All"||r.BU===JS.bu,isF=r=>!!(jsNotes[r.k]&&jsNotes[r.k].flag);
+  const base=D.rows.filter(r=>inBu(r)&&(JS.st==="all"||r.st===JS.st)),cur=D.rows.filter(r=>inBu(r)&&r.st==="cur"),sum=a=>a.reduce((x,r)=>x+(r.amt||0),0),pcs=a=>a.reduce((x,r)=>x+(r.qty||0),0);
+  const oldR=cur.filter(r=>r.DAYS!=null&&r.DAYS>D.old),soon=cur.filter(r=>r.DAYS!=null&&r.DAYS>D.old-D.soon&&r.DAYS<=D.old),na=cur.filter(r=>r.noAct),fl=cur.filter(isF),rmN=D.rows.filter(r=>inBu(r)&&r.st==="rm"),tot=sum(cur)||1;
+  let rows=base;if(JS.grp!=="")rows=rows.filter(r=>r.g===+JS.grp);if(JS.age!=="")rows=rows.filter(r=>r.ag===+JS.age);if(JS.fa)rows=rows.filter(r=>JS.fa==="no"?r.noAct:!r.noAct);
+  if(JS.quick==="old")rows=rows.filter(r=>r.DAYS!=null&&r.DAYS>D.old);if(JS.quick==="soon")rows=rows.filter(r=>r.DAYS!=null&&r.DAYS>D.old-D.soon&&r.DAYS<=D.old);if(JS.quick==="noact")rows=rows.filter(r=>r.noAct);if(JS.quick==="flag")rows=rows.filter(isF);
+  const q=JS.q.trim().toLowerCase();if(q)rows=rows.filter(r=>[r.part,r.desc,r.supp,r.inv,r.reason,r.action,(jsNotes[r.k]||{}).note].some(x=>String(x??"").toLowerCase().includes(q)));
+  const C=[["g","Priority",r=>r.g,r=>`<span class="jsg" style="--c:${JSG[r.g][2]}"><i></i>${JSG[r.g][0]}</span>`],...(JS.bu==="All"&&busAll.length>1?[["bu","BU",r=>r.BU]]:[]),["part","Part no.",r=>String(r.part??"")],["desc","Description",r=>String(r.desc??""),null,"w"],["inv","Invoice",r=>String(r.inv??"")],["supp","Supplier",r=>String(r.supp??"")],
+    ["qty","Qty",r=>r.qty??-1,r=>r.qty==null?"":r.qty.toLocaleString(),"n"],["amt","Amount",r=>r.amt,r=>jsMoney(r.amt),"n"],["days","Days on hold",r=>r.DAYS??-1,r=>r.DAYS==null?'<span class="days">no date</span>':`<span class="${r.DAYS>D.old?"jred":r.DAYS>D.old-D.soon?"jamb":""}">${r.DAYS.toLocaleString()} d</span>`,"n"],
+    ["reason","Reason / defect",r=>String(r.reason??"")],["act","Action / solution",r=>r.noAct?"":String(r.action),r=>r.noAct?'<span class="jred">No action recorded</span>':esc(r.action),"w"]];
+  const sc=JS.sort&&C.find(c=>c[0]===JS.sort.c);rows=[...rows].sort(sc?(a,b)=>{const x=sc[2](a),y=sc[2](b);return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*JS.sort.d}:(a,b)=>isF(b)-isF(a)||a.g-b.g||b.amt-a.amt);
+  const PS=200,pages=Math.max(1,Math.ceil(rows.length/PS));if(JS.page>=pages)JS.page=pages-1;JS.cur=rows;
+  const fbs=[...new Set(D.rows.map(r=>String(r.supp??"").trim()).filter(Boolean))].sort();
+  const tile=(k,n,l,w)=>`<button data-q="${k}" aria-pressed="${JS.quick===k}" class="${w?"warn":""}"><b>${n}</b><span>${l}</span></button>`;
+  const yrs=JS.list.map((x,i)=>`<option value="${i}"${i===JS.sel?" selected":""}>WK${String(x.w).padStart(2,"0")} ${x.y}${i===0?" (newest)":""}</option>`).join("");
+  const G=JSG.map((g,i)=>{const a=cur.filter(r=>r.g===i);return {i,g,a,amt:sum(a)}});
+  el.innerHTML=`<div class="js-h"><h2>${esc(teamBU)} JS stock – Week ${D.f.w}</h2><span class="days">From ${esc(wrDir.js.name)} › ${esc(D.f.n)}${D.prev?` · compared with ${esc(D.prev.n)}`:" · no older file to compare"} &nbsp;<select id="jsWk" aria-label="Week">${yrs}</select></span></div>
+  <div class="js-tabs">${["All",...busAll].map(b=>`<button class="btn small" data-bu="${esc(b)}" aria-pressed="${JS.bu===b}">${b==="All"?"All BUs":esc(b)}</button>`).join("")}<span style="flex:1"></span>${D.pics?`<button class="btn small" id="jsPicBtn" aria-expanded="${JS.pic}">Weekly report picture ${JS.pic?"▴":"▾"}</button>`:""}</div>
+  ${JS.pic&&D.pics?`<div class="panel" style="margin-bottom:12px">${(JS.bu==="All"?busAll:[JS.bu]).filter(b=>D.pics[b]).map(b=>`<h3 style="margin:4px 0 6px">${esc(b)}</h3><img src="${D.pics[b].url}" alt="JS stock picture for ${esc(b)}" style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px"><p class="days" style="margin:6px 0 14px">${esc(D.paras[b]||"")}</p><a class="btn small" download="${esc(teamBU)}_JS_${esc(b)}_WK${D.f.w}.png" href="${D.pics[b].url}" style="margin-bottom:12px">Save picture</a>`).join("")}</div>`:""}
+  <div class="js-read"><div><b>${jsMoney(sum(cur))}</b><span>Amount on hold</span></div><div><b>${cur.length.toLocaleString()}</b><span>Items · ${pcs(cur).toLocaleString()} pcs</span></div>${tile("old",oldR.length,`Over ${D.old} days · ${jsMoney(sum(oldR))}`,oldR.length)}${tile("soon",soon.length,`Pass ${D.old} d within ${D.soon} d`)}${tile("noact",na.length,`No action · ${jsMoney(sum(na))}`,na.length)}${tile("flag",fl.length,"Flagged for buyer")}</div>
+  <div class="js-prio"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px"><b>Stock priority</b><span class="days">Old = over ${D.old} days · High = ${jsMoney(D.high)} or more</span></div>
+    <div class="js-bar">${G.filter(x=>x.amt>0).map(x=>`<button data-g="${x.i}" style="flex:${x.amt} 1 0;background:${x.g[2]};${x.i===3?"color:#333":""}" aria-label="${x.g[0]} ${Math.round(x.amt/tot*100)}%">${x.amt/tot>.06?Math.round(x.amt/tot*100)+"%":""}</button>`).join("")}</div>
+    <div class="js-leg">${G.map(x=>`<button data-g="${x.i}" aria-pressed="${JS.grp===String(x.i)}" style="--c:${x.g[2]}"><b>${x.i+1} · ${x.g[0]}</b><span class="days">${x.g[1]}</span><span><b>${jsMoney(x.amt)}</b> (${Math.round(x.amt/tot*100)}%)</span><span class="days">${x.a.length} items · <span class="${x.i<2&&x.a.some(r=>r.noAct)?"jred":""}">${x.a.filter(r=>r.noAct).length} no action</span></span></button>`).join("")}</div>
+    <div class="js-age"><span class="days">Stock age:</span>${JSA.map((a,i)=>{const z=cur.filter(r=>r.ag===i);return `<button class="btn small" data-a="${i}" aria-pressed="${JS.age===String(i)}">${a[2]} · ${jsMoney(sum(z))} · ${z.length}</button>`}).join("")}${cur.some(r=>r.ag<0)?`<button class="btn small" data-a="-1" aria-pressed="${JS.age==="-1"}">No date · ${cur.filter(r=>r.ag<0).length}</button>`:""}</div></div>
+  <div class="js-f"><input type="search" id="jsQ" placeholder="Search part, description, supplier, invoice, note…" aria-label="Search" value="${esc(JS.q)}">
+    <select id="jsSt" aria-label="Which parts"><option value="cur"${JS.st==="cur"?" selected":""}>Current stock</option><option value="rm"${JS.st==="rm"?" selected":""}>Removed this week (${rmN.length})</option><option value="all"${JS.st==="all"?" selected":""}>Both</option></select>
+    <select id="jsFa" aria-label="Action"><option value="">Any action</option><option value="no"${JS.fa==="no"?" selected":""}>No action recorded</option><option value="yes"${JS.fa==="yes"?" selected":""}>Has action</option></select>
+    <button class="btn" id="jsXl">Excel</button></div>
+  <div class="js-tw"><table class="js-t"><thead><tr><th>★</th>${C.map(c=>`<th data-c="${c[0]}"${JS.sort&&JS.sort.c===c[0]?` aria-sort="${JS.sort.d>0?"ascending":"descending"}"`:""}>${c[1]}</th>`).join("")}<th>Note</th></tr></thead><tbody>
+  ${rows.slice(JS.page*PS,JS.page*PS+PS).map((r,i)=>{const n=jsNotes[r.k]||{};return `<tr class="${isF(r)?"f":""} ${r.st==="rm"?"rm":""}" data-i="${JS.page*PS+i}"><td><button class="jstar" data-x="star" aria-pressed="${!!n.flag}" aria-label="Flag for buyer meeting">★</button></td>${C.map(c=>`<td class="${c[4]||""}">${c[3]?c[3](r):esc(c[2](r))}</td>`).join("")}<td><input class="jn" data-x="note" value="${esc(n.note||"")}" aria-label="Note for ${esc(r.part)}"></td></tr>`}).join("")}</tbody></table>
+  ${rows.length?"":`<p class="days" style="padding:30px;text-align:center">${JS.quick==="flag"?"Nothing flagged yet. Click ★ on a row to add it to the buyer list.":"No parts match these filters."}</p>`}</div>
+  <div style="display:flex;gap:8px;justify-content:center;align-items:center;padding:10px">${pages>1?`<button class="btn small" data-p="-1"${JS.page?"":" disabled"}>Previous</button><span class="days">Page ${JS.page+1} of ${pages} · ${rows.length.toLocaleString()} rows</span><button class="btn small" data-p="1"${JS.page<pages-1?"":" disabled"}>Next</button>`:`<span class="days">${rows.length.toLocaleString()} rows · click a row for all details</span>`}</div>`;
+  const re=()=>{JS.page=0;jsDraw(D)},tog=(k,v)=>{JS[k]=JS[k]===v?"":v;re()};
+  $("jsWk").onchange=e=>{JS.sel=+e.target.value;renderJs()};
+  el.querySelectorAll("[data-bu]").forEach(b=>b.onclick=()=>{JS.bu=b.dataset.bu;re()});
+  if($("jsPicBtn"))$("jsPicBtn").onclick=()=>{JS.pic=!JS.pic;jsDraw(D)};
+  el.querySelectorAll(".js-read [data-q]").forEach(b=>b.onclick=()=>tog("quick",b.dataset.q));
+  el.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>tog("grp",b.dataset.g));
+  el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>tog("age",b.dataset.a));
+  $("jsQ").oninput=e=>{JS.q=e.target.value;JS.page=0;clearTimeout(JS.qt);JS.qt=setTimeout(()=>{const p=e.target.selectionStart;jsDraw(D);const n=$("jsQ");n.focus();try{n.setSelectionRange(p,p)}catch(x){}},250)};
+  $("jsSt").onchange=e=>{JS.st=e.target.value;re()};$("jsFa").onchange=e=>{JS.fa=e.target.value;re()};
+  el.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>{JS.page+=+b.dataset.p;jsDraw(D)});
+  el.querySelectorAll(".js-t th[data-c]").forEach(h=>h.onclick=()=>{const c=h.dataset.c;JS.sort=JS.sort&&JS.sort.c===c?(JS.sort.d>0?{c,d:-1}:null):{c,d:c==="amt"||c==="days"?-1:1};jsDraw(D)});
+  const save=async(r,patch)=>{const ok=await commit(()=>{const n=Object.assign({flag:false,note:""},jsNotes[r.k],patch,{t:todayISO()});if(!n.flag&&!n.note)delete jsNotes[r.k];else jsNotes[r.k]=n});if(!ok)toast("Saved here – will save to Excel as soon as the file is free")};
+  el.querySelector(".js-t tbody").onclick=async e=>{const tr=e.target.closest("tr");if(!tr)return;const r=JS.cur[+tr.dataset.i];
+    if(e.target.closest("[data-x=star]")){await save(r,{flag:!isF(r)});jsDraw(D);return}if(e.target.closest("input"))return;jsDetail(r,D)};
+  el.querySelectorAll("input.jn").forEach(inp=>inp.onchange=async()=>{const r=JS.cur[+inp.closest("tr").dataset.i];await save(r,{note:inp.value.trim()});toast("Note saved")});
+  $("jsXl").onclick=()=>{const H=["Flag","Priority","BU","Status","Part no.","Description","Invoice","Supplier","Qty","Amount","Days on hold","Reason / defect","Action / solution","Note"];
+    const aoa=[H,...rows.map(r=>{const n=jsNotes[r.k]||{};return [n.flag?"★":"",JSG[r.g][0],r.BU,r.st==="rm"?"Removed this week":"Current",r.part??"",r.desc??"",r.inv??"",r.supp??"",r.qty??"",Math.round(r.amt||0),r.DAYS??"",r.reason??"",r.noAct?"No action recorded":r.action,n.note||""]})];
+    const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=H.map((h,i)=>({wch:[5,10,6,16,16,30,14,14,8,10,10,22,40,40][i]}));ws["!autofilter"]={ref:ws["!ref"]};
+    const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"JS stock");XLSX.writeFile(wb,`${teamBU}_JS_stock_WK${D.f.w}${JS.bu==="All"?"":"_"+JS.bu}.xlsx`);toast("Excel downloaded")};
+}
+function jsDetail(r,D){const n=jsNotes[r.k]||{},raw=r.raw||{};
+  $("jsdBody").innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span class="jsg" style="--c:${JSG[r.g][2]}"><i></i>${JSG[r.g][0]} priority</span><button class="btn" id="jsdX">Close</button></div>
+  <h2 style="margin:8px 0 2px;overflow-wrap:anywhere">${esc(r.part)} <button class="jstar" id="jsdF" aria-pressed="${!!n.flag}" aria-label="Flag for buyer meeting" style="font-size:26px">★</button></h2>
+  <div style="font-weight:500">${esc(r.desc||"")}</div><div class="days">${esc(r.BU)} · ${r.st==="rm"?"Removed this week (in last week's file, not in this week's)":"In this week's file"}</div>
+  <div class="js-read" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:12px 0"><div><b>${jsMoney(r.amt)}</b><span>Amount</span></div><div><b>${r.qty==null?"–":r.qty.toLocaleString()}</b><span>Pieces</span></div><div class="${r.DAYS>D.old?"warn":""}"><b>${r.DAYS==null?"–":r.DAYS+" d"}</b><span>On hold</span></div></div>
+  <label class="days" for="jsdN">Note (saved in the tracker Excel, sheet "JS notes")</label><textarea id="jsdN" rows="3" style="width:100%">${esc(n.note||"")}</textarea>
+  <h3 style="font-size:15px;margin:14px 0 0">All columns from ${esc(r.st==="rm"&&D.prev?D.prev.n:D.f.n)}</h3><dl class="jsdl">${Object.keys(raw).map(k=>`<dt>${esc(k)}</dt><dd>${esc(raw[k])}</dd>`).join("")}</dl>`;
+  const close=()=>{$("jsdDlg").classList.remove("open");jsDraw(D)};$("jsdDlg").classList.add("open");$("jsdX").onclick=close;
+  const save=async patch=>{await commit(()=>{const v=Object.assign({flag:false,note:""},jsNotes[r.k],patch,{t:todayISO()});if(!v.flag&&!v.note)delete jsNotes[r.k];else jsNotes[r.k]=v})};
+  $("jsdF").onclick=async()=>{await save({flag:!(jsNotes[r.k]&&jsNotes[r.k].flag)});$("jsdF").setAttribute("aria-pressed",!!(jsNotes[r.k]&&jsNotes[r.k].flag))};
+  $("jsdN").onchange=async e=>{await save({note:e.target.value.trim()});toast("Note saved")}}
+function renderLrr(){$("secLrr").innerHTML=`<div class="js-h"><h2>${esc(teamBU)} LRR</h2></div><div class="panel"><b>The LRR page is being designed.</b><p class="days">For now the LRR charts are in Reports → Weekly report (IQC Status slide).</p></div>`}
 /* ---------- weekly one-page summary, focus on Critical / Major ---------- */
 function addFocusSlide(pres,nw,opts,assets){
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",GREEN="27500A",RED="A32D2D",F="Calibri";
