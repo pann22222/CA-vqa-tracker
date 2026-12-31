@@ -1225,6 +1225,7 @@ async function connect(h){
     if(!(await ask(`"${h.name}" doesn't have a tracker Excel yet. Create a new, empty tracker in this folder? (For a new team. If your team already has one, press Cancel and pick that folder instead.)`))){toast("Pick the folder that contains your team's tracker Excel.");return}
     const bu=(window.prompt("Team / BU name for this tracker (shown on slides, e.g. CS):","")||"").trim();if(!bu){toast("No team name – nothing created.");return}
     await createTracker(h,bu);return connect(h)}
+  if(found[0]!==h)wrIdbPut("root",h);   // the folder you picked (e.g. CA Database) – the weekly report looks for LRR / JS / GVQA folders here too
   const fh=found[1];h=found[0];
   dirH=h;fileH=fh;photosH=await h.getDirectoryHandle("photos",{create:true});backedUp=false;urlCache.clear();
   issues=await readExcel();await remember(h);
@@ -2534,7 +2535,13 @@ function wrBuild(inp){
 /* ================= Weekly report window ================= */
 async function wrIdbPut(k,v){try{const d=await idb();d.transaction("h","readwrite").objectStore("h").put(v,k)}catch(e){}}
 async function wrIdbGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction("h").objectStore("h").get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
-let wrS=null;const wrDir={iqc:null,js:null,gvqa:null};
+let wrAutoFound={},wrS=null;const wrDir={iqc:null,js:null,gvqa:null},wrSrc={iqc:"",js:"",gvqa:""};
+// find the data folders by name inside the tracker folder (or the folder picked above it): "LRR Report" → IQC, "JS data" → JS, a folder with "GVQA" → GVQA Excel
+const WR_AUTO={iqc:/LRR|IQC/i,js:/^JS\b|JS[ _-]?(data|stock)/i,gvqa:/GVQA/i};
+async function wrAuto(){const out={iqc:null,js:null,gvqa:null},roots=[dirH];const r=await wrIdbGet("root");if(r&&r!==dirH)roots.push(r);
+  for(const R of roots){if(!R)continue;try{if((await R.queryPermission({mode:"readwrite"}))!=="granted")continue;
+    for await(const [name,h] of R.entries()){if(h.kind!=="directory")continue;for(const k of Object.keys(out))if(!out[k]&&WR_AUTO[k].test(name))out[k]=[h,R.name]}}catch(e){}}
+  return out}
 async function wrLoadSettings(){
   if(!dirH)return null;
   try{const h=await dirH.getFileHandle("weekly_settings.json");return wrMerge(WR_DEFAULTS,JSON.parse(await (await h.getFile()).text()))}
@@ -2543,7 +2550,9 @@ async function wrLoadSettings(){
 async function wrPerm(h){if(!h)return "none";try{return await h.queryPermission({mode:"read"})}catch(e){return "none"}}
 async function wrRenderFolders(){
   for(const k of ["iqc","js","gvqa"]){const h=wrDir[k],p=await wrPerm(h);const el=$("wrDir_"+k);
-    el.innerHTML=h?`<b>${esc(h.name)}</b> ${p==="granted"?'<span class="agok">· ready</span>':'<button class="btn small" data-allow="'+k+'">Allow access</button>'}`:(k==="gvqa"?'<span class="days">Not chosen (GVQA Excel not filled)</span>':'<span class="err">Not chosen yet</span>');
+    el.innerHTML=h?`<b>${esc(h.name)}</b> ${p==="granted"?'<span class="agok">· ready</span>':'<button class="btn small" data-allow="'+k+'">Allow access</button>'}${wrSrc[k].startsWith("auto")?` <span class="days">(found automatically in ${esc(wrSrc[k].slice(5))})</span>`:wrSrc[k]==="manual"&&wrAutoFound[k]?` <button class="lnk" data-useauto="${k}">use automatic</button>`:""}`:(k==="gvqa"?'<span class="days">Not chosen (GVQA Excel not filled)</span>':'<span class="err">Not chosen yet</span>');
+    {const pb=document.querySelector(`[data-pick="${k}"]`);if(pb)pb.textContent=h?"Change…":"Choose…"}
+    const ua=el.querySelector("[data-useauto]");if(ua)ua.onclick=async()=>{await wrIdbPut("wrm_"+k,null);await wrOpen()};
     const b=el.querySelector("[data-allow]");if(b)b.onclick=async()=>{try{await h.requestPermission({mode:"read"})}catch(e){}wrRenderFolders()}}
 }
 async function wrOpen(){
@@ -2556,14 +2565,16 @@ async function wrOpen(){
   $("wrSetMsg").innerHTML=(wrS?`Settings loaded from <b>weekly_settings.json</b> (${wrS.iqc.projects.length} IQC projects, ${bus(wrS.js).join(" / ")||"no BU"}).`
     :'<span class="err">No weekly_settings.json in your tracker folder yet.</span>')+' <label class="btn small" for="wrSetIn" style="margin-left:6px">Load settings file…</label>';
   $("wrNpi2Lbl").textContent=wrS?(wrS.npi2.inputLabel||`${wrS.npi2.label} reject lots this week`):"NPI 2 reject lots this week";
-  for(const k of ["iqc","js","gvqa"])if(!wrDir[k])wrDir[k]=await wrIdbGet("wr_"+k);
+  const au=await wrAuto();wrAutoFound=au;
+  for(const k of ["iqc","js","gvqa"]){const man=await wrIdbGet("wrm_"+k);
+    if(man){wrDir[k]=man;wrSrc[k]="manual"}else if(au[k]){wrDir[k]=au[k][0];wrSrc[k]="auto:"+au[k][1]}else{wrDir[k]=wrDir[k]||await wrIdbGet("wr_"+k);wrSrc[k]=wrDir[k]?"old":""}}
   wrRenderFolders();
 }
 $("wrSetIn").onchange=async e=>{const f=e.target.files[0];e.target.value="";if(!f)return;
   try{const txt=await f.text();JSON.parse(txt);if(dirH){const h=await dirH.getFileHandle("weekly_settings.json",{create:true});const w=await h.createWritable();await w.write(txt);await w.close()}
     wrS=wrMerge(WR_DEFAULTS,JSON.parse(txt));await wrOpen();toast(`Settings replaced with ${f.name}`)}catch(err){$("wrErr").textContent="Couldn't use that file: "+err.message}};
 document.querySelectorAll("[data-pick]").forEach(b=>b.onclick=async()=>{const k=b.dataset.pick;
-  try{const h=await window.showDirectoryPicker({mode:k==="gvqa"?"readwrite":"read",id:"wr_"+k});wrDir[k]=h;await wrIdbPut("wr_"+k,h);wrRenderFolders()}catch(e){if(e.name!=="AbortError")$("wrErr").textContent="Couldn't open that folder."}});
+  try{const h=await window.showDirectoryPicker({mode:k==="gvqa"?"readwrite":"read",id:"wr_"+k});wrDir[k]=h;wrSrc[k]="manual";await wrIdbPut("wrm_"+k,h);wrRenderFolders()}catch(e){if(e.name!=="AbortError")$("wrErr").textContent="Couldn't open that folder."}});
 $("wrClose").onclick=()=>$("wrDlg").classList.remove("open");
 $("wrBtn").onclick=wrOpen;
 async function wrList(dir){const out=[];for await(const [name,h] of dir.entries()){if(h.kind==="file"&&wrIsData(name)){const f=await h.getFile();out.push({name,lastModified:f.lastModified,file:f})}}return out}
