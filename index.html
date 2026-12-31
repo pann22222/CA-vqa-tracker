@@ -2795,16 +2795,22 @@ async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Exc
     const iqDir=await wrIqcFolder(wrDir.iqc,iqcIn,wrS,week).catch(e=>{err(e.message);return null});
     const iqcWeek=iqcIn||(iqDir?(wrFileWeek(iqDir.name)||week-1):week-1);
     const iqcFiles=[];if(iqDir)for(const f of await wrList(iqDir))iqcFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
-    const jl=(await wrList(wrDir.js)).filter(f=>f.name.toUpperCase().includes(String(wrS.js.nameWord||"").toUpperCase()));
+    // the JS folder can be the files themselves, or a parent with year folders (JS data > 2026 > JS_Week53.xlsx)
+    const jsWord=String(wrS.js.nameWord||"").toUpperCase(),jsOk=f=>f.name.toUpperCase().includes(jsWord);
+    let jsDir=wrDir.js,jsPrevY=null;{const yrs=[];for await(const [name,h] of wrDir.js.entries())if(h.kind==="directory"&&/^(19|20)\d\d$/.test(name.trim()))yrs.push([+name.trim(),h]);
+      if(yrs.length){const yr=wrIqcWindow(wrS.iqc,week,week,new Date()).year;const cur=yrs.find(x=>x[0]===yr)||yrs.reduce((a,b2)=>b2[0]>a[0]?b2:a);jsDir=cur[1];const py=yrs.find(x=>x[0]===cur[0]-1);if(py)jsPrevY=py[1]}}
+    const jl=(await wrList(jsDir)).filter(jsOk);
     const byW={};jl.forEach(f=>{const w=wrFileWeek(f.name);if(w!==null)(byW[w]=byW[w]||[]).push(f)});
     const wks=Object.keys(byW).map(Number);const upTo=wks.filter(w=>w<=week);
     const jsWeek=jsIn||(wks.length?(upTo.length?Math.max(...upTo):Math.max(...wks)):week);   // newest JS file up to the report week
-    const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const prev=wrPrevWeek(wks,jsWeek);if(prev!==null)pick.push(newest(byW[prev]))}
+    const pick=[];if(byW[jsWeek]){pick.push(newest(byW[jsWeek]));const prev=wrPrevWeek(wks,jsWeek);
+      if(prev!==null)pick.push(newest(byW[prev]));
+      else if(jsPrevY){const pl=(await wrList(jsPrevY)).filter(jsOk).filter(f=>wrFileWeek(f.name)!==null);if(pl.length){const mw=Math.max(...pl.map(f=>wrFileWeek(f.name)));pick.push(newest(pl.filter(f=>wrFileWeek(f.name)===mw)))}}}   // week 1: compare with last year's last week
     const jsFiles=[];for(const f of pick)jsFiles.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
     const SL={};document.querySelectorAll("#wrSlides [data-sl]").forEach(c=>SL[c.dataset.sl]=c.checked);lsSet("vqaWrSlides",JSON.stringify(SL));
     if(mode==="ppt"&&!Object.values(SL).some(Boolean)){err("Tick at least one slide.");return}
     let issueList=null,issueAssets=null;if(mode==="ppt"&&(SL.newPage||SL.summary||SL.detail)){issueList=issues.slice().sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9)||idCmp(a,b));issueAssets=await loadAssets(issueList)}
-    const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:wrDir.js.name,
+    const r=wrBuild({S:wrS,week,iqcWeek,jsWeek,iqcFiles,iqcFolderName:iqDir?iqDir.name:wrDir.iqc.name,jsFiles,jsFolderName:jsDir.name,
       showWeek:$("wrShowWeek").value?+$("wrShowWeek").value:null,a19:$("wrNpi2").value,vlrr:$("wrVlrr").value,blocker:$("wrLineStop").checked?($("wrBlocker").value.trim()||"line stop reported"):"",ngReason:$("wrNgReason").value,issueList,issueAssets,slides:SL,today:new Date()});
     let name="";if(mode==="ppt"){const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
