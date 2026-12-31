@@ -857,7 +857,7 @@ function openWeekDlg(){const c=wkCfg(),opt=WK_DAYS.map((d,i)=>`<option value="${
 let section=ls("vqaSec","issues");
 function secNav(){$("mnav").querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.s===section);b.onclick=()=>{section=b.dataset.s;lsSet("vqaSec",section);render()}});
   $("secIssues").classList.toggle("hidden",section!=="issues");$("secJs").classList.toggle("hidden",section!=="js");$("secLrr").classList.toggle("hidden",section!=="lrr");
-  $("appTitle").textContent=`${teamBU} VQA tracker`;$("newBtn").textContent=`+ New ${teamBU} issue`}
+  $("appTitle").textContent="VQA tracker";$("newBtn").textContent=`+ New ${teamBU} issue`}
 function render(){
   secNav();if(section==="js"){renderJs();return}if(section==="lrr"){renderLrr();return}
   issues.forEach(i=>{if(STATUS_MERGE[i.status])i.status=STATUS_MERGE[i.status]});
