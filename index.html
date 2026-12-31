@@ -45,6 +45,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .tkold{margin-top:14px}.tkold summary{cursor:pointer;font-weight:600}
 .tk{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid var(--line);border-radius:9px;margin-bottom:8px;background:var(--card);cursor:pointer}.tk:hover{border-color:var(--line2)}
 .tk.done .tkt{color:var(--sub)}.tkchk{flex:none;width:22px;height:22px;border-radius:6px;border:2px solid var(--line2);background:var(--card);color:#fff;font-weight:700;cursor:pointer;line-height:1;padding:0;margin-top:1px}.tk.done .tkchk{background:#127a12;border-color:#127a12}
+.tkpic{display:inline-flex;align-items:center;gap:4px;color:var(--ink);font-weight:500}.tkpic i{font-style:normal;width:17px;height:17px;border-radius:50%;color:#fff;font-size:10px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;flex:none}
 .tkb{min-width:0;flex:1}.tkt{font-weight:600;overflow-wrap:anywhere}.tkm{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--sub);margin-top:3px;align-items:center}
 .tkn{font-size:11.5px;line-height:1.35;color:var(--sub);margin-top:4px;padding:4px 7px;background:var(--bg);border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;max-height:9.5em;overflow:hidden}
 .tkod{color:#b42318;font-weight:600}.tkw{color:#8a3415;font-weight:600}.tkl{font-size:12px;color:var(--sub);margin-top:3px;overflow-wrap:anywhere}
@@ -881,6 +882,11 @@ function tasksSheet(){const aoa=[TK_COLS.map(c=>c[1])];
     const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(v);return m?new Date(+m[1],+m[2]-1,+m[3]):v})));
   const ws=XLSX.utils.aoa_to_sheet(aoa,{cellDates:true,dateNF:"yyyy-mm-dd"});ws["!cols"]=[8,40,18,14,14,12,10,12,40,30,40].map(w=>({wch:w}));
   ws["!autofilter"]={ref:XLSX.utils.encode_range({s:{r:0,c:0},e:{r:Math.max(1,tasks.length),c:TK_COLS.length-1}})};return ws}
+// each PIC gets their own colour (same name → same colour every time)
+const PIC_COL=[["","#185FA5"],["","#0F6E56"],["","#BA7517"],["","#993556"],["","#534AB7"],["","#3B6D11"],["","#993C1D"],["","#5F5E5A"]];
+function picColor(n){   // people in alphabetical order get colours in turn, so different people get different colours (8 colours, then they repeat)
+  const all=[...new Set(tasks.flatMap(t=>String(t.pic||"").split(/\s*[,/;]\s*/)).map(x=>x.trim().toLowerCase()).filter(Boolean))].sort();
+  const k=all.indexOf(String(n).trim().toLowerCase());return PIC_COL[(k<0?0:k)%PIC_COL.length]}
 const tkInWk=d=>!!d&&d>=wkStartISO()&&d<=wkEndISO();
 const tkNextId=()=>"T"+String(tasks.reduce((m,t)=>Math.max(m,parseInt(String(t.id).replace(/\D/g,""),10)||0),0)+1).padStart(3,"0");
 const tkUrl=s=>/^https?:\/\//i.test(String(s||"").trim());
@@ -893,7 +899,7 @@ function tkItem(t){const od=t.status!=="Done"&&t.due&&t.due<todayISO();
       <div class="tkm"><span class="tag ${t.type==="Task"?"MI":"MA"}">${t.type==="Task"?"Task":"Document"}</span>
         ${t.status==="Waiting"?'<span class="tkw">Waiting</span>':""}
         ${t.status==="Done"?`<span>Done ${t.doneDate?md(t.doneDate):""}</span>`:t.due?`<span class="${od?"tkod":""}">Due ${md(t.due)}${od?" · overdue":""}</span>`:""}
-        ${t.pic?`<span>👤 ${esc(t.pic)}</span>`:""}
+        ${t.pic?String(t.pic).split(/\s*[,/;]\s*/).filter(Boolean).map(n=>{const c=picColor(n);return `<span class="tkpic"><i style="background:${c[1]}">${esc(n.trim().charAt(0).toUpperCase())}</i>${esc(n)}</span>`}).join(""):""}
         ${t.issue?`<span>Issue ${esc(t.issue)}</span>`:""}
         ${(t.files||[]).length?`<span>📎 ${t.files.length}</span>`:""}</div>
       ${t.note?`<div class="tkn">${esc(t.note)}</div>`:""}
