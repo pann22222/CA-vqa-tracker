@@ -1404,7 +1404,70 @@ function jsDetail(r,D){const n=jsNotes[r.k]||{},raw=r.raw||{};
   const save=async patch=>{await commit(()=>{const v=Object.assign({flag:false,note:""},jsNotes[r.k],patch,{t:todayISO()});if(!v.flag&&!v.note)delete jsNotes[r.k];else jsNotes[r.k]=v})};
   $("jsdF").onclick=async()=>{await save({flag:!(jsNotes[r.k]&&jsNotes[r.k].flag)});$("jsdF").setAttribute("aria-pressed",!!(jsNotes[r.k]&&jsNotes[r.k].flag))};
   $("jsdN").onchange=async e=>{await save({note:e.target.value.trim()});toast("Note saved")}}
-function renderLrr(){$("secLrr").innerHTML=`<div class="js-h"><h2>${esc(teamBU)} LRR</h2></div><div class="panel"><b>The LRR page is being designed.</b><p class="days">For now the LRR charts are in Reports → Weekly report (IQC Status slide).</p></div>`}
+/* ---------- LRR page (reads CA Database > LRR Report, same numbers as the weekly report's IQC slide) ---------- */
+const LR={list:null,sel:0,cache:{},proj:"all"};
+async function lrrWeeks(root){const out=[];const scan=async(d,y)=>{for await(const [n,h] of d.entries()){if(h.kind!=="directory")continue;const w=wrFileWeek(n);if(w!==null&&!/^(19|20)\d\d$/.test(n.trim()))out.push({y,w,h,n})}};
+  const yrs=[];for await(const [n,h] of root.entries())if(h.kind==="directory"&&/^(19|20)\d\d$/.test(n.trim()))yrs.push([+n.trim(),h]);
+  if(yrs.length){for(const [y,h] of yrs)await scan(h,y)}else await scan(root,isoYear(new Date()));
+  return out.sort((x,z)=>(z.y*100+z.w)-(x.y*100+x.w))}
+async function lrrLoad(it){const files=[];for(const f of await wrList(it.h))files.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
+  const S={...wrS,iqc:{...wrS.iqc,year:it.y}};
+  const r=wrBuild({S,week:it.w,iqcWeek:it.w,jsWeek:0,iqcFiles:files,iqcFolderName:it.n,jsFiles:[],jsFolderName:"",a19:"",vlrr:"",blocker:"",ngReason:"",issueList:null,issueAssets:null,
+    slides:{s1:false,iqc:false,js:false,newPage:false,summary:false,detail:false},today:new Date()});
+  if(!r.iq||!r.iq.results||!r.iq.results.length)throw new Error((r.checks||[]).filter(c=>!c[0]).map(c=>c[1]).join(" · ")||"no IQC data");
+  const iq=r.iq,show=iq.week,weeks=[...new Set(iq.results.flatMap(([,res])=>Object.keys(res.in_lots).map(Number)))].sort((x,z)=>x-z).filter(w=>show==null||w<=show).filter(w=>iq.results.some(([,res])=>res.in_lots[w]!=null));
+  return {it,iq,show,weeks,misses:(r.checks||[]).filter(c=>!c[0]&&/^IQC/.test(c[1])).map(c=>c[1])}}
+function lrrSvg(pts,target,labels,W){   // simple line chart drawn at the panel's real width: pts = [value|null], labels = week numbers
+  W=Math.max(480,Math.round(W||760));const H=220,L=46,R=34,T=14,B=28,vals=pts.filter(v=>v!=null),mx=Math.max(target||0,...vals,0.1)*1.2,x=i=>L+(labels.length<2?0:i*(W-L-R)/(labels.length-1)),y=v=>T+(H-T-B)*(1-v/mx);
+  const ticks=[0,mx/3,mx*2/3,mx].map(v=>Math.round(v*100)/100);let path="",area="",first=null,last=null;
+  pts.forEach((v,i)=>{if(v==null)return;path+=(first===null?"M":"L")+x(i)+","+y(v);if(first===null)first=i;last=i});
+  if(first!==null)area=path+`L${x(last)},${y(0)}L${x(first)},${y(0)}Z`;
+  return `<svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" style="max-width:100%;height:auto;display:block" role="img" aria-label="LRR by week: ${labels.map((w,i)=>`WK${w} ${pts[i]==null?"no data":pts[i].toFixed(2)+"%"}`).join(", ")}${target!=null?`; target ${target}%`:""}">
+    ${ticks.map(t=>`<line x1="${L}" x2="${W-R}" y1="${y(t)}" y2="${y(t)}" stroke="#e7e7e7"/><text x="${L-6}" y="${y(t)+4}" font-size="11" text-anchor="end" fill="#5b6370">${t}%</text>`).join("")}
+    ${area?`<path d="${area}" fill="rgba(37,125,224,.1)"/>`:""}${target!=null?`<line x1="${L}" x2="${W-R}" y1="${y(target)}" y2="${y(target)}" stroke="#5b6370" stroke-width="1.5" stroke-dasharray="6 4"/><text x="${W-R}" y="${y(target)-5}" font-size="11" text-anchor="end" fill="#5b6370">target ${target}%</text>`:""}
+    ${path?`<path d="${path}" fill="none" stroke="#257de0" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>`:""}
+    ${pts.map((v,i)=>v==null?"":`<circle cx="${x(i)}" cy="${y(v)}" r="4" fill="${target!=null&&v>target?"#b42318":"#257de0"}" stroke="#fff" stroke-width="2"><title>WK${labels[i]}: ${v.toFixed(2)}%</title></circle><text x="${x(i)}" y="${y(v)-9}" font-size="11" text-anchor="middle" fill="#1b1f24">${v.toFixed(2)}</text>`).join("")}
+    ${labels.map((w,i)=>`<text x="${x(i)}" y="${H-8}" font-size="11" text-anchor="middle" fill="${i===labels.length-1?"#1f4e78":"#5b6370"}" font-weight="${i===labels.length-1?700:400}">WK${w}</text>`).join("")}</svg>`}
+async function renderLrr(){const el=$("secLrr");
+  if(!LR.list){el.innerHTML=`<p class="days">Reading ${esc(teamBU)} LRR Report…</p>`;await dataDirs();
+    if(!wrS){el.innerHTML=`<div class="panel"><b>No weekly_settings.json in your tracker folder yet.</b><p class="days">Open Reports → Weekly report once and load the settings file – the LRR page uses the same settings (IQC projects and targets).</p></div>`;return}
+    if(!wrDir.iqc){el.innerHTML=`<div class="panel"><b>No LRR Report folder found.</b><p class="days">Put a folder named "LRR Report" in ${esc(dirH?dirH.name:"your tracker folder")} (LRR Report › 2026 › WK 53 › 4 files), or choose it in Reports → Weekly report.</p></div>`;return}
+    try{LR.list=await lrrWeeks(wrDir.iqc)}catch(e){el.innerHTML=`<div class="panel"><b>Couldn't read the LRR Report folder.</b><p class="days">${esc(e.message)}</p></div>`;return}
+    if(!LR.list.length){el.innerHTML=`<div class="panel"><b>No week folders in "${esc(wrDir.iqc.name)}".</b><p class="days">Expected e.g. LRR Report › 2026 › WK 53.</p></div>`;LR.list=null;return}LR.sel=0}
+  const it=LR.list[LR.sel],key=it.y+"-"+it.w;
+  if(!LR.cache[key]){el.innerHTML=`<p class="days">Reading ${esc(it.n)} (${it.y})…</p>`;try{LR.cache[key]=await lrrLoad(it)}catch(e){console.error(e);LR.cache[key]={err:e.message,it}}}
+  lrrDraw(LR.cache[key])}
+function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value="${i}"${i===LR.sel?" selected":""}>WK${String(x.w).padStart(2,"0")} ${x.y}${i===0?" (newest)":""}</option>`).join("");
+  const head=w=>`<div class="js-h"><h2>${esc(teamBU)} LRR – Week ${w}</h2><span class="days">From ${esc(wrDir.iqc.name)} › ${D.it.y} › ${esc(D.it.n)} &nbsp;<select id="lrWk" aria-label="Week">${opts}</select></span></div>`;
+  if(D.err){el.innerHTML=head(D.it.w)+`<div class="panel"><b>Couldn't read the LRR files.</b><p class="days">${esc(D.err)}</p></div>`;$("lrWk").onchange=e=>{LR.sel=+e.target.value;renderLrr()};return}
+  const {iq,show,weeks}=D,IQ=wrS.iqc,R=iq.results,f2=v=>v==null?"–":pyFixed(v,2)+"%",prevW=weeks.filter(w=>w<show).pop();
+  const rate=(res,w)=>res.in_lots[w]?(res.rej_lot[w]||0)/res.in_lots[w]*100:null;
+  const tot=w=>{let l=0,r=0,any=false;R.forEach(([,res])=>{if(res.in_lots[w]!=null){any=true;l+=res.in_lots[w];r+=res.rej_lot[w]||0}});return any&&l?{l,r,p:r/l*100}:null};
+  const t=tot(show)||{l:0,r:0,p:null},caT=IQ.caTarget??null,ok=t.p!=null&&caT!=null?t.p<=caT:null;
+  if(LR.proj!=="all"&&!R.some(([n])=>n===LR.proj))LR.proj="all";
+  const sel=LR.proj==="all"?null:R.find(([n])=>n===LR.proj)[1];
+  const pts=weeks.map(w=>sel?rate(sel,w):(tot(w)||{}).p??null),tgt=sel?(()=>{const v=sel.target[show];return v==null?caT:+v})():caT;
+  const openFor=name=>{const n=String(name).toLowerCase();return issues.filter(i=>isOpen(i)&&FIELDS.map(f=>i[f[0]]).join(" ").toLowerCase().includes(n)).length};
+  el.innerHTML=head(show)+`
+  <div class="js-read" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="${ok===false?"warn":""}"><b>${f2(t.p)}</b><span>${esc(teamBU)} LRR this week</span></div><div><b>${fmtComma(t.l)}</b><span>Lots inspected</span></div><div><b>${fmtComma(t.r)}</b><span>Rejected lots</span></div><div><b>${caT==null?"–":"≤ "+fmtG(caT)+"%"}</b><span>Target</span></div></div>
+  ${t.p!=null?`<p style="margin:-4px 0 12px">*${esc(teamBU)} LRR for this week was ${pyFixed(t.p,2)}%.${ok===null?"":` The overall LRR is <b style="color:${ok?"#27500a":"var(--danger)"}">${ok?"within spec":"OUT OF spec"}</b> (target ≤ ${fmtG(caT)}%).`}</p>`:""}
+  ${D.misses.length?`<p class="days" style="margin:-6px 0 10px">${D.misses.map(esc).join(" · ")}</p>`:""}
+  <div class="js-tabs" role="group" aria-label="Project"><button class="btn small" data-pj="all" aria-pressed="${LR.proj==="all"}">All projects</button>${R.map(([n])=>`<button class="btn small" data-pj="${esc(n)}" aria-pressed="${LR.proj===n}">${esc(n)}</button>`).join("")}</div>
+  <div class="panel" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${sel?esc(LR.proj)+" LRR by week":"Overall "+esc(teamBU)+" LRR by week"}</h3>${lrrSvg(pts,tgt==null?null:+tgt,weeks,(el.clientWidth||900)-40)}
+    ${sel?`<div style="overflow:auto"><table class="js-t" style="margin-top:8px"><thead><tr><th>Week</th>${weeks.map(w=>`<th>WK${w}</th>`).join("")}</tr></thead><tbody>
+      <tr><td>Lots</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.in_lots[w])}</td>`).join("")}</tr>
+      <tr><td>Rejected</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.rej_lot[w]||0)}</td>`).join("")}</tr>
+      <tr><td>LRR</td>${weeks.map(w=>{const v=rate(sel,w),tg=sel.target[w];return `<td class="n${v!=null&&tg!=null&&v>tg?" jred":""}">${f2(v)}</td>`}).join("")}</tr></tbody></table></div>`:""}</div>
+  <div class="panel"><h3 style="margin:0 0 6px">Projects – week ${show}</h3><div style="overflow:auto"><table class="js-t"><thead><tr><th>Project</th><th>Lots</th><th>Rejected</th><th>LRR</th><th>Target</th><th>vs WK${prevW??"–"}</th><th>Open issues</th></tr></thead><tbody>
+  ${R.map(([n,res])=>{const v=rate(res,show),pv=prevW!=null?rate(res,prevW):null,tg=res.target[show],d=v!=null&&pv!=null?v-pv:null,oi=openFor(n);
+    return `<tr data-pj="${esc(n)}"><td><b>${esc(n)}</b></td><td class="n">${res.in_lots[show]==null?"–":fmtComma(res.in_lots[show])}</td><td class="n">${res.in_lots[show]==null?"–":fmtComma(res.rej_lot[show]||0)}</td>
+      <td class="n${v!=null&&tg!=null&&v>tg?" jred":""}">${f2(v)}</td><td class="n">${tg==null?"–":fmtG(tg)+"%"}</td>
+      <td class="n" style="color:${d==null||Math.abs(d)<0.005?"var(--sub)":d>0?"var(--danger)":"#27500a"}">${d==null?"–":Math.abs(d)<0.005?"= 0":(d>0?"▲ ":"▼ ")+pyFixed(Math.abs(d),2)}</td>
+      <td>${oi?`<button class="lnk" data-oi="${esc(n)}">${oi} open →</button>`:'<span class="days">0</span>'}</td></tr>`}).join("")}</tbody></table></div>
+  <p class="days" style="margin:8px 0 0">Click a project to see its chart. "Open issues" = open issues in the tracker that mention the project name (customer, model, part…).</p></div>`;
+  $("lrWk").onchange=e=>{LR.sel=+e.target.value;renderLrr()};
+  el.querySelectorAll("[data-pj]").forEach(b=>b.onclick=e=>{if(e.target.closest("[data-oi]"))return;LR.proj=b.dataset.pj===LR.proj&&b.tagName==="TR"?"all":b.dataset.pj;lrrDraw(D)});
+  el.querySelectorAll("[data-oi]").forEach(b=>b.onclick=()=>{section="issues";lsSet("vqaSec",section);view="board";lsSet("vqaView",view);custF="";sevF.clear();kpiFilter="";projF="";showClosed=false;$("q").value=b.dataset.oi;render()})}
 /* ---------- weekly one-page summary, focus on Critical / Major ---------- */
 function addFocusSlide(pres,nw,opts,assets){
   const NAVY="0B3A6E",INK="1B1F24",SUB="5B6370",BOX="F1F4F8",LINE="D5DAE1",ORANGE="A35A00",GREEN="27500A",RED="A32D2D",F="Calibri";
