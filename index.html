@@ -54,6 +54,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .jstar{border:0;background:none;font-size:18px;color:var(--line2);cursor:pointer;padding:0 4px}.jstar[aria-pressed=true]{color:#ff4f00}
 .js-t input.jn{min-height:30px;font-size:13px;width:180px;padding:0 6px;border:1px solid var(--line2);border-radius:6px}
 .jred{color:var(--danger);font-weight:600}.jamb{color:#9a5a00;font-weight:600}
+.lrr-t th,.lrr-t td,.lrr-t td.n{text-align:center}.lrr-t th:first-child,.lrr-t td:first-child{text-align:left}
 .jsdl{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.4fr);font-size:13px;margin:10px 0}.jsdl dt,.jsdl dd{margin:0;padding:5px 0;border-bottom:1px solid var(--line)}.jsdl dt{color:var(--sub)}.jsdl dd{overflow-wrap:anywhere}
 .bubadge{font-size:13px;font-weight:600;background:var(--accent);color:#fff;border-radius:6px;padding:2px 8px;vertical-align:3px;margin-left:4px}.bubadge:empty{display:none}
 .menu{position:relative}.menu>summary{list-style:none;cursor:pointer;font-size:15px;font-weight:600;padding:10px 20px;line-height:1.2;display:flex;align-items:center;gap:6px}.menu>summary[aria-label]{padding:10px 14px}.menu>summary::-webkit-details-marker{display:none}
@@ -1454,12 +1455,14 @@ function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value=
   ${D.misses.length?`<p class="days" style="margin:-6px 0 10px">${D.misses.map(esc).join(" · ")}</p>`:""}
   <div class="js-tabs" role="group" aria-label="Project"><button class="btn small" data-pj="all" aria-pressed="${LR.proj==="all"}">All projects</button>${R.map(([n])=>`<button class="btn small" data-pj="${esc(n)}" aria-pressed="${LR.proj===n}">${esc(n)}</button>`).join("")}</div>
   <div class="panel" style="margin-bottom:12px"><h3 style="margin:0 0 6px">${sel?esc(LR.proj)+" LRR by week":"Overall "+esc(teamBU)+" LRR by week"}</h3>${lrrSvg(pts,tgt==null?null:+tgt,weeks,(el.clientWidth||900)-40)}
-    ${sel?`<div style="overflow:auto"><table class="js-t" style="margin-top:8px"><thead><tr><th>Week</th>${weeks.map(w=>`<th>WK${w}</th>`).join("")}</tr></thead><tbody>
+    ${sel?`<div style="overflow:auto"><table class="js-t lrr-t" style="margin-top:8px"><thead><tr><th>Week</th>${weeks.map(w=>`<th>WK${w}</th>`).join("")}</tr></thead><tbody>
       <tr><td>Lots</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.in_lots[w])}</td>`).join("")}</tr>
       <tr><td>Rejected</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.rej_lot[w]||0)}</td>`).join("")}</tr>
       <tr><td>LRR</td>${weeks.map(w=>{const v=rate(sel,w),tg=sel.target[w];return `<td class="n${v!=null&&tg!=null&&v>tg?" jred":""}">${f2(v)}</td>`}).join("")}</tr></tbody></table></div>`:""}</div>
-  <div class="panel"><h3 style="margin:0 0 6px">Projects – week ${show}</h3><div style="overflow:auto"><table class="js-t"><thead><tr><th>Project</th><th>Lots</th><th>Rejected</th><th>LRR</th><th>Target</th><th>vs WK${prevW??"–"}</th><th>Open issues</th></tr></thead><tbody>
+  <div class="panel"><h3 style="margin:0 0 6px">Projects – week ${show}</h3><div style="overflow:auto"><table class="js-t lrr-t"><thead><tr><th>Project</th><th>Lots</th><th>Rejected</th><th>LRR</th><th>Target</th><th>vs WK${prevW??"–"}</th><th>Open issues</th></tr></thead><tbody>
   ${R.map(([n,res])=>{const v=rate(res,show),pv=prevW!=null?rate(res,prevW):null,tg=res.target[show],d=v!=null&&pv!=null?v-pv:null,oi=openFor(n);
+    if(res.in_lots[show]==null){const lw=weeks.filter(w=>w<show&&res.in_lots[w]!=null).pop();
+      return `<tr data-pj="${esc(n)}"><td><b>${esc(n)}</b></td><td colspan="5" class="days" style="text-align:center">No data for WK${show} in the ${esc(n)} file${lw!=null?` · last data WK${lw}: ${fmtComma(res.in_lots[lw])} lots, ${fmtComma(res.rej_lot[lw]||0)} rejected (${f2(rate(res,lw))})`:""}</td><td>${oi?`<button class="lnk" data-oi="${esc(n)}">${oi} open →</button>`:'<span class="days">0</span>'}</td></tr>`}
     return `<tr data-pj="${esc(n)}"><td><b>${esc(n)}</b></td><td class="n">${res.in_lots[show]==null?"–":fmtComma(res.in_lots[show])}</td><td class="n">${res.in_lots[show]==null?"–":fmtComma(res.rej_lot[show]||0)}</td>
       <td class="n${v!=null&&tg!=null&&v>tg?" jred":""}">${f2(v)}</td><td class="n">${tg==null?"–":fmtG(tg)+"%"}</td>
       <td class="n" style="color:${d==null||Math.abs(d)<0.005?"var(--sub)":d>0?"var(--danger)":"#27500a"}">${d==null?"–":Math.abs(d)<0.005?"= 0":(d>0?"▲ ":"▼ ")+pyFixed(Math.abs(d),2)}</td>
