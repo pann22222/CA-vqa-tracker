@@ -1456,6 +1456,7 @@ function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value=
   if(LR.proj!=="all"&&!R.some(([n])=>n===LR.proj))LR.proj="all";
   const sel=LR.proj==="all"?null:R.find(([n])=>n===LR.proj)[1];
   const pts=weeks.map(w=>sel?rate(sel,w):(tot(w)||{}).p??null),tgt=sel?(()=>{const v=sel.target[show];return v==null?caT:+v})():caT;
+  const cw=el.clientWidth||900,miniCols=R.length>1&&cw>=800?2:1;   // 2 x 2 (one per row on a narrow window)
   const openFor=name=>{const n=String(name).toLowerCase();return issues.filter(i=>isOpen(i)&&FIELDS.map(f=>i[f[0]]).join(" ").toLowerCase().includes(n)).length};
   el.innerHTML=head(show)+`
   <div class="js-read" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="${ok===false?"warn":""}"><b>${f2(t.p)}</b><span>${esc(teamBU)} LRR this week</span></div><div><b>${fmtComma(t.l)}</b><span>Lots inspected</span></div><div><b>${fmtComma(t.r)}</b><span>Rejected lots</span></div><div><b>${caT==null?"–":"≤ "+fmtG(caT)+"%"}</b><span>Target</span></div></div>
@@ -1467,8 +1468,8 @@ function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value=
       <tr><td>Lots</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.in_lots[w])}</td>`).join("")}</tr>
       <tr><td>Rejected</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.rej_lot[w]||0)}</td>`).join("")}</tr>
       <tr><td>LRR</td>${weeks.map(w=>{const v=rate(sel,w),tg=sel.target[w];return `<td class="n${v!=null&&tg!=null&&v>tg?" jred":""}">${f2(v)}</td>`}).join("")}</tr></tbody></table></div>`:""}</div>
-  ${!sel?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;margin-bottom:12px">${R.map(([n,res])=>{const tg=res.target[show];const v=rate(res,show);
-    return `<div class="panel lrr-mini" data-pj="${esc(n)}" role="button" tabindex="0" style="margin:0;cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><h3 style="margin:0">${esc(n)}</h3><span class="${v!=null&&tg!=null&&v>tg?"jred":"days"}" style="font-size:13px">WK${show}: ${f2(v)}${tg!=null?` · target ${fmtG(tg)}%`:""}</span></div>${lrrSvg(weeks.map(w=>rate(res,w)),tg==null?null:+tg,weeks,Math.max(320,((el.clientWidth||900)-12)/(R.length>1&&(el.clientWidth||900)>950?2:1)-36),170)}</div>`}).join("")}</div>`:""}
+  ${!sel?`<div style="display:grid;grid-template-columns:repeat(${miniCols},minmax(0,1fr));gap:12px;margin-bottom:12px">${R.map(([n,res])=>{const tg=res.target[show];const v=rate(res,show);
+    return `<div class="panel lrr-mini" data-pj="${esc(n)}" role="button" tabindex="0" style="margin:0;cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><h3 style="margin:0">${esc(n)}</h3><span class="${v!=null&&tg!=null&&v>tg?"jred":"days"}" style="font-size:13px">WK${show}: ${f2(v)}${tg!=null?` · target ${fmtG(tg)}%`:""}</span></div>${lrrSvg(weeks.map(w=>rate(res,w)),tg==null?null:+tg,weeks,((el.clientWidth||900)-12*(miniCols-1))/miniCols-34,190)}</div>`}).join("")}</div>`:""}
   <div class="panel"><h3 style="margin:0 0 6px">Customers – week ${show}</h3><div style="overflow:auto"><table class="js-t lrr-t"><thead><tr><th>Customer</th><th>Lots</th><th>Rejected</th><th>LRR</th><th>Target</th><th>vs WK${prevW??"–"}</th><th>Open issues</th></tr></thead><tbody>
   ${R.map(([n,res])=>{const v=rate(res,show),pv=prevW!=null?rate(res,prevW):null,tg=res.target[show],d=v!=null&&pv!=null?v-pv:null,oi=openFor(n);
     if(res.in_lots[show]==null){const lw=weeks.filter(w=>w<show&&res.in_lots[w]!=null).pop();
