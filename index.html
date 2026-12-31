@@ -909,11 +909,12 @@ function renderTasks(){const el=$("vTasks"),q=$("q").value.trim().toLowerCase();
     const txt=`Done this week (${wkShort(wkStartISO())} – ${wkShort(wkEndISO())}):\n${doneWk.map(line).join("\n")||"• –"}\n\nTo follow up:\n${follow.map(t=>line(t)+(t.due?` – due ${md(t.due)}`:"")+(t.status==="Waiting"?" (waiting)":"")).join("\n")||"• –"}`;
     try{await navigator.clipboard.writeText(txt)}catch(e){}toast("This week's list copied")};
   el.querySelectorAll("[data-chk]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.chk;
-    await commit(()=>{const t=tasks.find(x=>x.id===id);if(!t)return;if(t.status==="Done"){t.status="To do";t.doneDate=""}else{t.status="Done";t.doneDate=todayISO()}});render()});
+    let dn=false;const ok=await commit(()=>{const t=tasks.find(x=>x.id===id);if(!t)return;if(t.status==="Done"){t.status="To do";t.doneDate=""}else{t.status="Done";t.doneDate=todayISO();dn=true}});render();
+    toast((dn?"Marked done":"Marked not done")+(ok?" – saved to Excel":" – will save to Excel as soon as the file is free"))});
   el.querySelectorAll(".tk").forEach(d=>{d.onclick=e=>{if(e.target.closest("a"))return;tkOpen(d.dataset.t)};d.draggable=true;d.ondragstart=e=>{e.dataTransfer.setData("text/plain",d.dataset.t);d.classList.add("drag")};d.ondragend=()=>d.classList.remove("drag")});
   el.querySelectorAll(".tkcol").forEach(c=>{c.ondragover=e=>{e.preventDefault();c.classList.add("over")};c.ondragleave=()=>c.classList.remove("over");
     c.ondrop=async e=>{e.preventDefault();c.classList.remove("over");const id=e.dataTransfer.getData("text/plain"),st=c.dataset.st;const t=tasks.find(x=>x.id===id);if(!t||t.status===st)return;
-      await commit(()=>{const x=tasks.find(y=>y.id===id);if(!x)return;x.status=st;x.doneDate=st==="Done"?(x.doneDate||todayISO()):""});render()}});
+      const ok=await commit(()=>{const x=tasks.find(y=>y.id===id);if(!x)return;x.status=st;x.doneDate=st==="Done"?(x.doneDate||todayISO()):""});render();toast(`Moved to ${st}`+(ok?" – saved to Excel":" – will save to Excel as soon as the file is free"))}});
 }
 let tkEdit=null;
 function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.parse(JSON.stringify(t));const T=tkEdit;
