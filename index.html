@@ -1413,7 +1413,7 @@ async function lrrWeeks(root){const out=[];const scan=async(d,y)=>{for await(con
   return out.sort((x,z)=>(z.y*100+z.w)-(x.y*100+x.w))}
 async function lrrLoad(it){const files=[];for(const f of await wrList(it.h))files.push({name:f.name,lastModified:f.lastModified,buf:await f.file.arrayBuffer()});
   const S={...wrS,iqc:{...wrS.iqc,year:it.y}};
-  const r=wrBuild({S,week:it.w,iqcWeek:it.w,jsWeek:0,iqcFiles:files,iqcFolderName:it.n,jsFiles:[],jsFolderName:"",a19:"",vlrr:"",blocker:"",ngReason:"",issueList:null,issueAssets:null,
+  const r=wrBuild({S,week:it.w,iqcWeek:it.w,showWeek:it.w,jsWeek:0,iqcFiles:files,iqcFolderName:it.n,jsFiles:[],jsFolderName:"",a19:"",vlrr:"",blocker:"",ngReason:"",issueList:null,issueAssets:null,
     slides:{s1:false,iqc:false,js:false,newPage:false,summary:false,detail:false},today:new Date()});
   if(!r.iq||!r.iq.results||!r.iq.results.length)throw new Error((r.checks||[]).filter(c=>!c[0]).map(c=>c[1]).join(" · ")||"no IQC data");
   const iq=r.iq,show=iq.week,weeks=[...new Set(iq.results.flatMap(([,res])=>Object.keys(res.in_lots).map(Number)))].sort((x,z)=>x-z).filter(w=>show==null||w<=show).filter(w=>iq.results.some(([,res])=>res.in_lots[w]!=null));
