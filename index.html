@@ -35,7 +35,12 @@ h1{font-size:20px;font-weight:600;margin:0}
 .pickme{outline:3px solid #f0a020;outline-offset:2px}
 .np-l{font-size:13px;font-weight:600;margin:0 0 6px}#npDlg input[type=date]{border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:var(--card)}.np-res{background:#e6f1fb;color:#0c447c;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
 .apph{display:flex;align-items:center;gap:10px}.bubig{background:var(--accent-bg);color:var(--accent);font-size:22px;font-weight:700;border-radius:10px;padding:2px 12px;letter-spacing:.5px}.bubig:empty{display:none}
-.mnav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-6px 0 14px}.mnav button{border:0;background:none;padding:12px 22px;font:inherit;font-size:18px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;border-radius:0}.mnav button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.mnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:-4px 0 16px}
+.mnav button{display:grid;gap:3px;text-align:left;border:1px solid var(--line2);background:var(--card);border-radius:12px;padding:11px 16px;font:inherit;cursor:pointer;color:var(--ink)}
+.mnav button:hover{border-color:var(--accent)}.mnav button[aria-pressed=true]{border:2px solid var(--accent);background:var(--accent-bg);padding:10px 15px}
+.mnav .mt{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600}.mnav .mt svg{flex:none;color:var(--sub)}.mnav button[aria-pressed=true] .mt,.mnav button[aria-pressed=true] .mt svg{color:var(--accent)}
+.mnav .ms{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mnav button[aria-pressed=true] .ms{color:var(--accent)}.mnav .ms .r{color:var(--danger);font-weight:600}
+@media(max-width:640px){.mnav{grid-template-columns:1fr}}
 .js-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}.js-h h2{margin:0;font-size:20px}
 .js-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.js-tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .js-read{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
@@ -313,7 +318,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
     </div>
   </header>
 
-  <nav class="mnav" id="mnav" aria-label="Main sections"><button data-s="issues">Issues</button><button data-s="js">JS stock</button><button data-s="lrr">LRR</button></nav>
+  <nav class="mnav" id="mnav" aria-label="Main sections"></nav>
   <section id="secLrr" class="hidden"></section>
   <section id="secJs" class="hidden"></section>
   <div id="secIssues">
@@ -855,7 +860,17 @@ function openWeekDlg(){const c=wkCfg(),opt=WK_DAYS.map((d,i)=>`<option value="${
   $("wkOk").onclick=()=>{lsSet("vqaWeekRange",JSON.stringify(show()));$("wkDlg").classList.remove("open");render()};
   $("wkDlg").classList.add("open")}
 let section=ls("vqaSec","issues");
-function secNav(){$("mnav").querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.s===section);b.onclick=()=>{section=b.dataset.s;lsSet("vqaSec",section);render()}});
+const NAV_IC={issues:'<path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/>',
+  js:'<path d="M21 8 12 3 3 8v8l9 5 9-5zM3 8l9 5 9-5M12 13v8"/>',
+  lrr:'<path d="M3 3v18h18M7 15l4-5 4 3 5-7"/>'};
+function navSub(k){
+  if(k==="issues"){const o=issues.filter(isOpen).length,n=issues.filter(i=>i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).length;return `${o} open · ${n} new this week`}
+  if(k==="js"){const it=JS.list&&JS.list[0],d=it&&JS.cache[it.y+"-"+it.n];if(!d)return "Stock on hold by priority";const cur=d.rows.filter(r=>r.st==="cur");return `${jsMoney(cur.reduce((a,r)=>a+(r.amt||0),0))} on hold · WK${d.f.w}`}
+  if(k==="lrr"){const it=LR.list&&LR.list[0],d=it&&LR.cache[it.y+"-"+it.w];if(!d||d.err||!d.iq)return "Incoming lot reject rate";let l=0,r=0;d.iq.results.forEach(([,res])=>{if(res.in_lots[d.show]!=null){l+=res.in_lots[d.show];r+=res.rej_lot[d.show]||0}});
+    if(!l)return `WK${d.show}`;const p=r/l*100,t=wrS&&wrS.iqc.caTarget;return `<span class="${t!=null&&p>t?"r":""}">${pyFixed(p,2)}%</span> WK${d.show}${t!=null?` · target ${fmtG(t)}%`:""}`}
+  return ""}
+function secNav(){$("mnav").innerHTML=[["issues","Issues"],["js","JS stock"],["lrr","LRR"]].map(([k,l])=>`<button data-s="${k}" aria-pressed="${section===k}"><span class="mt"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_IC[k]}</svg>${l}</span><span class="ms">${navSub(k)}</span></button>`).join("");
+  $("mnav").querySelectorAll("button").forEach(b=>b.onclick=()=>{section=b.dataset.s;lsSet("vqaSec",section);render()});
   $("secIssues").classList.toggle("hidden",section!=="issues");$("secJs").classList.toggle("hidden",section!=="js");$("secLrr").classList.toggle("hidden",section!=="lrr");
   $("appTitle").textContent="VQA tracker"}
 function render(){
@@ -1265,7 +1280,7 @@ async function connect(h){
   issues=await readExcel();await remember(h);
   $("connectBox").classList.add("hidden");$("app").classList.remove("hidden");
   setSync(`Connected to ${h.name} / ${fh.name}`,"ok");$("buBadge").textContent=teamBU;render();
-  setTimeout(()=>{if(section!=="lrr")lrrWarm()},4000);   // read the newest LRR week quietly, so the LRR tab is ready when you open it
+  setTimeout(async()=>{if(section!=="js")await jsWarm();if(section!=="lrr")await lrrWarm()},3000);   // read the newest LRR week quietly, so the LRR tab is ready when you open it
 }
 $("pickBtn").onclick=async()=>{try{await connect(await window.showDirectoryPicker({mode:"readwrite"}))}catch(e){if(e.name!=="AbortError")toast("Couldn't open that folder.")}};
 $("reloadBtn").onclick=async()=>{if(pendingSave&&!(await ask("You have changes that aren't saved to Excel yet. Reload anyway and lose them?")))return;issues=await readExcel();pendingSave=false;$("retryBtn").classList.add("hidden");render();toast("Reloaded from Excel")};
@@ -1342,7 +1357,7 @@ async function renderJs(){const el=$("secJs");
   const key=JS.list[JS.sel].y+"-"+JS.list[JS.sel].n;
   if(!JS.cache[key]){el.innerHTML=`<p class="days">Reading ${esc(JS.list[JS.sel].n)}…</p>`;try{JS.cache[key]=await jsLoad(JS.sel)}catch(e){console.error(e);el.innerHTML=`<div class="panel"><b>Couldn't read ${esc(JS.list[JS.sel].n)}.</b><p class="days">${esc(e.message)}</p></div>`;return}}
   jsDraw(JS.cache[key])}
-function jsDraw(D){const el=$("secJs"),busAll=[...new Set(D.rows.filter(r=>r.st==="cur").map(r=>r.BU))].sort();if(JS.bu!=="All"&&!busAll.includes(JS.bu))JS.bu="All";
+function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter(r=>r.st==="cur").map(r=>r.BU))].sort();if(JS.bu!=="All"&&!busAll.includes(JS.bu))JS.bu="All";
   const inBu=r=>JS.bu==="All"||r.BU===JS.bu,isF=r=>!!(jsNotes[r.k]&&jsNotes[r.k].flag);
   const base=D.rows.filter(r=>inBu(r)&&(JS.st==="all"||r.st===JS.st)),cur=D.rows.filter(r=>inBu(r)&&r.st==="cur"),sum=a=>a.reduce((x,r)=>x+(r.amt||0),0),pcs=a=>a.reduce((x,r)=>x+(r.qty||0),0);
   const oldR=cur.filter(r=>r.DAYS!=null&&r.DAYS>D.old),soon=cur.filter(r=>r.DAYS!=null&&r.DAYS>D.old-D.soon&&r.DAYS<=D.old),na=cur.filter(r=>r.noAct),fl=cur.filter(isF),rmN=D.rows.filter(r=>inBu(r)&&r.st==="rm"),tot=sum(cur)||1;
@@ -1409,7 +1424,9 @@ function jsDetail(r,D){const n=jsNotes[r.k]||{},raw=r.raw||{};
 const LR={list:null,sel:0,cache:{},proj:"all",pend:{}};
 function lrrGet(it){const key=it.y+"-"+it.w;if(LR.cache[key])return Promise.resolve(LR.cache[key]);
   return LR.pend[key]||(LR.pend[key]=lrrLoad(it).catch(e=>({err:e.message,it})).then(d=>{LR.cache[key]=d;delete LR.pend[key];return d}))}
-async function lrrWarm(){try{await dataDirs();if(!wrS||!wrDir.iqc)return;if(!LR.list)LR.list=await lrrWeeks(wrDir.iqc);if(LR.list&&LR.list.length)await lrrGet(LR.list[0])}catch(e){}}
+async function lrrWarm(){try{await dataDirs();if(!wrS||!wrDir.iqc)return;if(!LR.list)LR.list=await lrrWeeks(wrDir.iqc);if(LR.list&&LR.list.length)await lrrGet(LR.list[0])}catch(e){}secNav()}
+async function jsWarm(){try{await dataDirs();if(!wrS||!wrDir.js)return;if(!JS.list){const L=await jsFiles(wrDir.js,String(wrS.js.nameWord||"JS").toUpperCase());if(!L.length)return;JS.list=L;JS.sel=0}
+  if(JS.list&&JS.list.length){const k=JS.list[0].y+"-"+JS.list[0].n;if(!JS.cache[k])JS.cache[k]=await jsLoad(0)}}catch(e){}secNav()}
 async function lrrWeeks(root){const out=[];const scan=async(d,y)=>{for await(const [n,h] of d.entries()){if(h.kind!=="directory")continue;const w=wrFileWeek(n);if(w!==null&&!/^(19|20)\d\d$/.test(n.trim()))out.push({y,w,h,n})}};
   const yrs=[];for await(const [n,h] of root.entries())if(h.kind==="directory"&&/^(19|20)\d\d$/.test(n.trim()))yrs.push([+n.trim(),h]);
   if(yrs.length){for(const [y,h] of yrs)await scan(h,y)}else await scan(root,isoYear(new Date()));
@@ -1446,7 +1463,7 @@ async function renderLrr(){const el=$("secLrr");
   const it=LR.list[LR.sel],key=it.y+"-"+it.w;
   if(!LR.cache[key]){if(!LR.pend[key])el.innerHTML="";el.innerHTML=`<p class="days">Reading the LRR files in ${esc(it.n)} (${it.y})… The first time a week is opened this can take a little while (OneDrive may need to download the files); after that it opens straight away.</p>`;await lrrGet(it);if(section!=="lrr"||LR.list[LR.sel]!==it)return}
   lrrDraw(LR.cache[key])}
-function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value="${i}"${i===LR.sel?" selected":""}>WK${String(x.w).padStart(2,"0")} ${x.y}${i===0?" (newest)":""}</option>`).join("");
+function lrrDraw(D){secNav();const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value="${i}"${i===LR.sel?" selected":""}>WK${String(x.w).padStart(2,"0")} ${x.y}${i===0?" (newest)":""}</option>`).join("");
   const head=w=>`<div class="js-h"><h2>${esc(teamBU)} LRR – Week ${w}</h2><span class="days">From ${esc(wrDir.iqc.name)} › ${D.it.y} › ${esc(D.it.n)} &nbsp;<select id="lrWk" aria-label="Week">${opts}</select></span></div>`;
   if(D.err){el.innerHTML=head(D.it.w)+`<div class="panel"><b>Couldn't read the LRR files.</b><p class="days">${esc(D.err)}</p></div>`;$("lrWk").onchange=e=>{LR.sel=+e.target.value;renderLrr()};return}
   const {iq,show,weeks}=D,IQ=wrS.iqc,R=iq.results,f2=v=>v==null?"–":pyFixed(v,2)+"%",prevW=weeks.filter(w=>w<show).pop();
