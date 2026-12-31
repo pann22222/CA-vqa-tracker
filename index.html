@@ -341,6 +341,13 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div id="npRes" aria-live="polite" aria-atomic="true" class="np-res"></div>
   <div class="row"><button class="btn" id="npCancel">Cancel</button><button class="btn primary" id="npGo">Download summary</button></div>
 </div></div>
+<div class="dialog" id="tdDlg" style="z-index:30"><div class="box" style="max-width:400px">
+  <h3 style="margin:0 0 4px;font-size:16px">Delete this task?</h3>
+  <p id="tdText" class="days" style="margin:0 0 14px;font-size:14px"></p>
+  <label id="tdFiles" style="display:flex;gap:8px;align-items:flex-start;background:var(--bg);border-radius:8px;padding:10px 12px;cursor:pointer"><input type="checkbox" id="tdChk" checked style="width:auto;margin-top:3px"><span><b id="tdLbl"></b><span id="tdList" class="days" style="display:block;font-size:13px;margin-top:4px;line-height:1.6"></span></span></label>
+  <p class="days" style="margin:10px 0 0;font-size:12px">This cannot be undone.</p>
+  <div class="row" style="margin-top:16px"><button class="btn" id="tdCancel">Cancel</button><button class="btn" id="tdGo" style="background:var(--danger);color:#fff;border-color:var(--danger)">Delete</button></div>
+</div></div>
 <div class="dialog" id="clnDlg"><div class="box" style="max-width:760px;width:94vw;max-height:92vh;display:flex;flex-direction:column">
   <h3 style="margin:0 0 4px;font-size:16px">Clean up unused files</h3>
   <p class="days" style="margin:0 0 10px">These files are not used any more: issue photos no issue uses, and task files no task uses (for example from deleted issues or tasks). Tick the ones to delete. Deleting cannot be undone.</p>
@@ -942,10 +949,12 @@ function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.pa
   $("tkSave").onclick=async()=>{["title","type","pic","status","due","doneDate","issue","location","note"].forEach(k=>T[k]=$("tk_"+k).value.trim());if(!T.title){$("tk_title").focus();return}
     if(T.status==="Done"&&!T.doneDate)T.doneDate=todayISO();if(T.status!=="Done")T.doneDate="";
     const ok=await commit(()=>{const i=tasks.findIndex(x=>x.id===T.id);if(i>=0)tasks[i]=T;else tasks.push(T)});close();toast(ok?"Task saved":"Saved here, not in Excel yet");render()};
-  $("tkDel").onclick=async()=>{const nm=T.title||"(no title)",fl=(T.files||[]).filter(f=>!tasks.some(x=>x.id!==T.id&&(x.files||[]).includes(f)));let rmFiles=false;
-    if(fl.length){const A=`Delete task + ${fl.length} file${fl.length===1?"":"s"}`,B="Delete task, keep files";
-      const v=await choose(`Delete the task "${nm}"? It has ${fl.length} file${fl.length===1?"":"s"} in the task_files folder: ${fl.map(f=>f.replace(/^T\d+_/,"")).join(", ")}`,[A,B]);if(!v)return;rmFiles=v===A}
-    else if(!(await ask(`Delete the task "${nm}"?`)))return;
+  $("tkDel").onclick=async()=>{const nm=T.title||"(no title)",fl=(T.files||[]).filter(f=>!tasks.some(x=>x.id!==T.id&&(x.files||[]).includes(f)));
+    const ic=f=>/\.(jpe?g|png|gif|webp|bmp)$/i.test(f)?"🖼":"📄";
+    $("tdText").textContent=`"${nm}" will be removed from the task list.`;$("tdFiles").style.display=fl.length?"flex":"none";$("tdChk").checked=true;
+    $("tdLbl").textContent=`Also delete its ${fl.length} file${fl.length===1?"":"s"}`;$("tdList").innerHTML=fl.map(f=>`${ic(f)} ${esc(f.replace(/^T\d+_/,""))}`).join("<br>");
+    const v=await new Promise(r=>{$("tdDlg").classList.add("open");const done=x=>{$("tdDlg").classList.remove("open");r(x)};$("tdCancel").onclick=()=>done(null);$("tdGo").onclick=()=>done(fl.length&&$("tdChk").checked);setTimeout(()=>$("tdGo").focus(),30)});
+    if(v===null)return;const rmFiles=!!v;
     const ok=await commit(()=>{tasks=tasks.filter(x=>x.id!==T.id)});
     let del=0;if(rmFiles){try{const d=await tkFilesDir();for(const f of fl){try{await d.removeEntry(f);del++}catch(e){}}}catch(e){}}
     close();render();toast((ok?"Task deleted":"Task deleted here – will save to Excel as soon as the file is free")+(rmFiles?` · ${del} file${del===1?"":"s"} deleted`:""))};
