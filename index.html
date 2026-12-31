@@ -1426,8 +1426,8 @@ async function lrrLoad(it){const list=await wrList(it.h),sig=it.y+"|"+it.n+"|"+l
   const out={iq,show,weeks,misses:(r.checks||[]).filter(c=>!c[0]&&/^IQC/.test(c[1])).map(c=>c[1])};
   try{C[sig]=out;const keys=Object.keys(C);while(keys.length>20)delete C[keys.shift()];localStorage.setItem("vqaLrrCache",JSON.stringify(C))}catch(e){}
   return Object.assign({it},out)}
-function lrrSvg(pts,target,labels,W){   // simple line chart drawn at the panel's real width: pts = [value|null], labels = week numbers
-  W=Math.max(480,Math.round(W||760));const H=220,L=46,R=34,T=14,B=28,vals=pts.filter(v=>v!=null),mx=Math.max(target||0,...vals,0.1)*1.2,x=i=>L+(labels.length<2?0:i*(W-L-R)/(labels.length-1)),y=v=>T+(H-T-B)*(1-v/mx);
+function lrrSvg(pts,target,labels,W,Hh){   // simple line chart drawn at the panel's real width: pts = [value|null], labels = week numbers
+  W=Math.max(300,Math.round(W||760));const H=Hh||220,L=46,R=34,T=14,B=28,vals=pts.filter(v=>v!=null),mx=Math.max(target||0,...vals,0.1)*1.2,x=i=>L+(labels.length<2?0:i*(W-L-R)/(labels.length-1)),y=v=>T+(H-T-B)*(1-v/mx);
   const ticks=[0,mx/3,mx*2/3,mx].map(v=>Math.round(v*100)/100);let path="",area="",first=null,last=null;
   pts.forEach((v,i)=>{if(v==null)return;path+=(first===null?"M":"L")+x(i)+","+y(v);if(first===null)first=i;last=i});
   if(first!==null)area=path+`L${x(last)},${y(0)}L${x(first)},${y(0)}Z`;
@@ -1467,6 +1467,8 @@ function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value=
       <tr><td>Lots</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.in_lots[w])}</td>`).join("")}</tr>
       <tr><td>Rejected</td>${weeks.map(w=>`<td class="n">${sel.in_lots[w]==null?"–":fmtComma(sel.rej_lot[w]||0)}</td>`).join("")}</tr>
       <tr><td>LRR</td>${weeks.map(w=>{const v=rate(sel,w),tg=sel.target[w];return `<td class="n${v!=null&&tg!=null&&v>tg?" jred":""}">${f2(v)}</td>`}).join("")}</tr></tbody></table></div>`:""}</div>
+  ${!sel?`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,460px),1fr));gap:12px;margin-bottom:12px">${R.map(([n,res])=>{const tg=res.target[show];const v=rate(res,show);
+    return `<div class="panel lrr-mini" data-pj="${esc(n)}" role="button" tabindex="0" style="margin:0;cursor:pointer"><div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px"><h3 style="margin:0">${esc(n)}</h3><span class="${v!=null&&tg!=null&&v>tg?"jred":"days"}" style="font-size:13px">WK${show}: ${f2(v)}${tg!=null?` · target ${fmtG(tg)}%`:""}</span></div>${lrrSvg(weeks.map(w=>rate(res,w)),tg==null?null:+tg,weeks,Math.max(320,((el.clientWidth||900)-12)/(R.length>1&&(el.clientWidth||900)>950?2:1)-36),170)}</div>`}).join("")}</div>`:""}
   <div class="panel"><h3 style="margin:0 0 6px">Customers – week ${show}</h3><div style="overflow:auto"><table class="js-t lrr-t"><thead><tr><th>Customer</th><th>Lots</th><th>Rejected</th><th>LRR</th><th>Target</th><th>vs WK${prevW??"–"}</th><th>Open issues</th></tr></thead><tbody>
   ${R.map(([n,res])=>{const v=rate(res,show),pv=prevW!=null?rate(res,prevW):null,tg=res.target[show],d=v!=null&&pv!=null?v-pv:null,oi=openFor(n);
     if(res.in_lots[show]==null){const lw=weeks.filter(w=>w<show&&res.in_lots[w]!=null).pop();
@@ -1477,7 +1479,8 @@ function lrrDraw(D){const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value=
       <td>${oi?`<button class="lnk" data-oi="${esc(n)}">${oi} open →</button>`:'<span class="days">0</span>'}</td></tr>`}).join("")}</tbody></table></div>
   <p class="days" style="margin:8px 0 0">Click a customer to see its chart. "Open issues" = open issues in the tracker that mention the customer name (customer, model, part…).</p></div>`;
   $("lrWk").onchange=e=>{LR.sel=+e.target.value;renderLrr()};
-  el.querySelectorAll("[data-pj]").forEach(b=>b.onclick=e=>{if(e.target.closest("[data-oi]"))return;LR.proj=b.dataset.pj===LR.proj&&b.tagName==="TR"?"all":b.dataset.pj;lrrDraw(D)});
+  el.querySelectorAll("[data-pj]").forEach(b=>{b.onclick=e=>{if(e.target.closest("[data-oi]"))return;LR.proj=b.dataset.pj===LR.proj&&b.tagName==="TR"?"all":b.dataset.pj;lrrDraw(D);if(b.classList.contains("lrr-mini"))window.scrollTo({top:0,behavior:"smooth"})};
+    if(b.classList.contains("lrr-mini"))b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();b.onclick(e)}}});
   el.querySelectorAll("[data-oi]").forEach(b=>b.onclick=()=>{section="issues";lsSet("vqaSec",section);view="board";lsSet("vqaView",view);custF="";sevF.clear();kpiFilter="";projF="";showClosed=false;$("q").value=b.dataset.oi;render()})}
 /* ---------- weekly one-page summary, focus on Critical / Major ---------- */
 function addFocusSlide(pres,nw,opts,assets){
