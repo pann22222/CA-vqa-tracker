@@ -1341,10 +1341,11 @@ async function jsLoad(i){const J=wrS.js,f=JS.list[i],prev=JS.list.slice(i+1).fin
   const cur=jsPrepare(curRows,J,today),last=lastRows?jsPrepare(lastRows,J,today):[];
   cur.forEach(r=>{r.raw=curRows[r._i];r.st="cur"});const inCur=new Set(cur.map(r=>jsKey(r.part)));
   const rm=last.filter(r=>!inCur.has(jsKey(r.part))).map(r=>Object.assign(r,{raw:lastRows[r._i],st:"rm"}));
-  let pics=null,paras={};if(lastRows){try{const r=jsRun(curRows,lastRows,J,`WK${f.w}`,today);pics=jsPictures(r.t1,r.cur,r.drv,J);paras=r.paragraphs}catch(e){console.error(e)}}
+  let pics=null,paras={},run=null,autoParas={};if(lastRows){try{run=jsRun(curRows,lastRows,J,`WK${f.w}`,today);pics=jsPictures(run.t1,run.cur,run.drv,{...J,_week:f.w});autoParas={...run.paragraphs};paras={...run.paragraphs};
+    Object.keys(paras).forEach(bu=>{const e=JS_EDITS[jsEditKey(f.w,bu)];if(e&&e.para)paras[bu]=e.para})}catch(e){console.error(e)}}
   const old=J.oldDays||90,high=J.highAmount||5000;
   [...cur,...rm].forEach(r=>{const o=r.DAYS!=null&&r.DAYS>old,h=r.amt>=high;r.g=o&&h?0:h?1:o?2:3;r.ag=r.DAYS==null?-1:JSA.findIndex(([lo,hi])=>Math.max(r.DAYS,0)>=lo&&r.DAYS<=hi);r.k=jsKey(r.part);r.noAct=jsBlank(r.action)});
-  return {f,prev,rows:[...cur,...rm],pics,paras,old,high,soon:J.soonDays||14}}
+  return {f,prev,rows:[...cur,...rm],pics,paras,autoParas,run,J,old,high,soon:J.soonDays||14}}
 async function renderJs(){const el=$("secJs");
   if(!JS.list){el.innerHTML=`<p class="days">Reading ${esc(teamBU)} JS data…</p>`;await dataDirs();
     if(!wrS){el.innerHTML=`<div class="panel"><b>No weekly_settings.json in your tracker folder yet.</b><p class="days">Open Reports → Weekly report once and load the settings file – the JS stock page uses the same settings (plant → BU, old days, high amount).</p></div>`;return}
@@ -1373,7 +1374,7 @@ function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter
   const G=JSG.map((g,i)=>{const a=cur.filter(r=>r.g===i);return {i,g,a,amt:sum(a)}});
   el.innerHTML=`<div class="js-h"><h2>${esc(teamBU)} JS stock – Week ${D.f.w}</h2><span class="days">From ${esc(wrDir.js.name)} › ${esc(D.f.n)}${D.prev?` · compared with ${esc(D.prev.n)}`:" · no older file to compare"} &nbsp;<select id="jsWk" aria-label="Week">${yrs}</select></span></div>
   <div class="js-tabs">${["All",...busAll].map(b=>`<button class="btn small" data-bu="${esc(b)}" aria-pressed="${JS.bu===b}">${b==="All"?"All BUs":esc(b)}</button>`).join("")}<span style="flex:1"></span>${D.pics?`<button class="btn small" id="jsPicBtn" aria-expanded="${JS.pic}">Weekly report picture ${JS.pic?"▴":"▾"}</button>`:""}</div>
-  ${JS.pic&&D.pics?`<div class="panel" style="margin-bottom:12px">${(JS.bu==="All"?busAll:[JS.bu]).filter(b=>D.pics[b]).map(b=>`<h3 style="margin:4px 0 6px">${esc(b)}</h3><img src="${D.pics[b].url}" alt="JS stock picture for ${esc(b)}" style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px"><p class="days" style="margin:6px 0 14px">${esc(D.paras[b]||"")}</p><a class="btn small" download="${esc(teamBU)}_JS_${esc(b)}_WK${D.f.w}.png" href="${D.pics[b].url}" style="margin-bottom:12px">Save picture</a>`).join("")}</div>`:""}
+  ${JS.pic&&D.pics?`<div class="panel" style="margin-bottom:12px">${(JS.bu==="All"?busAll:[JS.bu]).filter(b=>D.pics[b]).map(b=>`<h3 style="margin:4px 0 6px">${esc(b)}</h3><img src="${D.pics[b].url}" alt="JS stock picture for ${esc(b)}" style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px"><p class="days" style="margin:6px 0 14px">${esc(D.paras[b]||"")}</p><div style="display:flex;gap:8px;margin-bottom:12px"><a class="btn small" download="${esc(teamBU)}_JS_${esc(b)}_WK${D.f.w}.png" href="${D.pics[b].url}">Save picture</a><button class="btn small" data-jsedit="${esc(b)}">Edit summary</button>${JS_EDITS[jsEditKey(D.f.w,b)]?'<span class="days" style="align-self:center">edited</span>':""}</div><div id="jsEd_${esc(b)}"></div>`).join("")}</div>`:""}
   <div class="js-read"><div><b>${jsMoney(sum(cur))}</b><span>Amount on hold</span></div><div><b>${jsN(cur).toLocaleString()}</b><span>Items (P/N) · ${pcs(cur).toLocaleString()} pcs</span></div>${tile("old",jsN(oldR),`Over ${D.old} days · ${jsMoney(sum(oldR))}`,oldR.length)}${tile("soon",jsN(soon),`Pass ${D.old} d within ${D.soon} d`)}${tile("noact",jsN(na),`No action · ${jsMoney(sum(na))}`,na.length)}</div>
   <div class="js-prio"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px"><b>Stock priority</b><span class="days">Old = over ${D.old} days · High = ${jsMoney(D.high)} or more</span></div>
     <div class="js-bar">${G.filter(x=>x.amt>0).map(x=>`<button data-g="${x.i}" style="flex:${x.amt} 1 0;background:${x.g[2]};${x.i===3?"color:#333":""}" aria-label="${x.g[0]} ${Math.round(x.amt/tot*100)}%">${x.amt/tot>.06?Math.round(x.amt/tot*100)+"%":""}</button>`).join("")}</div>
@@ -1391,6 +1392,7 @@ function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter
   $("jsWk").onchange=e=>{JS.sel=+e.target.value;renderJs()};
   el.querySelectorAll("[data-bu]").forEach(b=>b.onclick=()=>{JS.bu=b.dataset.bu;re()});
   if($("jsPicBtn"))$("jsPicBtn").onclick=()=>{JS.pic=!JS.pic;jsDraw(D)};
+  el.querySelectorAll("[data-jsedit]").forEach(b=>b.onclick=()=>jsEditor(D,b.dataset.jsedit));
   el.querySelectorAll(".js-read [data-q]").forEach(b=>b.onclick=()=>tog("quick",b.dataset.q));
   el.querySelectorAll("[data-g]").forEach(b=>b.onclick=()=>tog("grp",b.dataset.g));
   el.querySelectorAll("[data-a]").forEach(b=>b.onclick=()=>tog("age",b.dataset.a));
@@ -1407,6 +1409,21 @@ function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter
     const ws=XLSX.utils.aoa_to_sheet(aoa);ws["!cols"]=H.map((h,i)=>({wch:[5,10,6,16,16,30,14,14,8,10,10,22,40,40][i]}));ws["!autofilter"]={ref:ws["!ref"]};
     const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,"JS stock");XLSX.writeFile(wb,`${teamBU}_JS_stock_WK${D.f.w}${JS.bu==="All"?"":"_"+JS.bu}.xlsx`);toast("Excel downloaded")};
 }
+function jsEditor(D,bu){const box=$("jsEd_"+bu);if(!box||!D.run)return;if(box.innerHTML){box.innerHTML="";return}
+  const d=D.run.drv.filter(r=>r.BU===bu),df=D.run.cur.filter(r=>r.BU===bu);df.hasAction=D.run.cur.hasAction;
+  const auto=jsSummaryQA(D.run.t1,bu,d,df,D.J),key=jsEditKey(D.f.w,bu),e=JS_EDITS[key]||{},cur=e.sum||auto;
+  const lines=t=>String(t||"").replace(/\.$/,"").split("; ").map(x=>x.trim()).filter(Boolean).map(x=>x[0].toUpperCase()+x.slice(1)).join("\n");
+  box.innerHTML=`<div class="panel" style="margin:-4px 0 14px;background:var(--bg)"><b>Edit ${esc(bu)} summary</b><p class="days" style="margin:2px 0 10px">Change the text, then press Update picture. Main factor and Note: one point per line. The weekly report uses the same text.</p>
+    <label class="days" for="jeO_${esc(bu)}">Overview</label><textarea id="jeO_${esc(bu)}" rows="2" style="width:100%">${esc(String(cur[0]).replace(/\.$/,""))}</textarea>
+    <label class="days" for="jeM_${esc(bu)}">Main factor</label><textarea id="jeM_${esc(bu)}" rows="3" style="width:100%">${esc(lines(cur[1]))}</textarea>
+    <label class="days" for="jeN_${esc(bu)}">Note</label><textarea id="jeN_${esc(bu)}" rows="3" style="width:100%">${esc(lines(cur[2]))}</textarea>
+    <label class="days" for="jeP_${esc(bu)}">Text under the picture</label><textarea id="jeP_${esc(bu)}" rows="3" style="width:100%">${esc(D.paras[bu]||"")}</textarea>
+    <div class="row" style="justify-content:flex-start;margin-top:8px"><button class="btn primary" id="jeGo_${esc(bu)}">Update picture</button><button class="btn" id="jeRs_${esc(bu)}">Back to automatic text</button><button class="btn" id="jeX_${esc(bu)}">Close</button></div></div>`;
+  const join=id=>$(id).value.split("\n").map(x=>x.trim().replace(/[.;]+$/,"")).filter(Boolean).join("; ");
+  const redraw=()=>{const p=jsPictures(D.run.t1,D.run.cur,D.run.drv,{...D.J,_week:D.f.w});D.pics[bu]=p[bu];const e2=JS_EDITS[key];D.paras[bu]=e2&&e2.para?e2.para:D.autoParas[bu];jsDraw(D)};
+  $("jeGo_"+bu).onclick=()=>{const o=$("jeO_"+bu).value.trim().replace(/\.$/,"");JS_EDITS[key]={sum:[(o||" ")+".",join("jeM_"+bu)||"–",join("jeN_"+bu)||"–"],para:$("jeP_"+bu).value.trim()===String(D.autoParas[bu]||"").trim()?"":$("jeP_"+bu).value.trim()};jsSaveEdits();redraw();toast("Picture updated")};
+  $("jeRs_"+bu).onclick=()=>{delete JS_EDITS[key];jsSaveEdits();redraw();toast("Back to the automatic text")};
+  $("jeX_"+bu).onclick=()=>{box.innerHTML=""}}
 function jsDetail(r,D){const n=jsNotes[r.k]||{},raw=r.raw||{};
   $("jsdBody").innerHTML=`<div style="display:flex;justify-content:space-between;gap:10px;align-items:center"><span class="jsg" style="--c:${JSG[r.g][2]}"><i></i>${JSG[r.g][0]} priority</span><button class="btn" id="jsdX">Close</button></div>
   <h2 style="margin:8px 0 2px;overflow-wrap:anywhere">${esc(r.part)} <button class="jstar" id="jsdF" aria-pressed="${!!n.flag}" aria-label="Flag for buyer meeting" style="font-size:26px">★</button></h2>
@@ -2646,8 +2663,12 @@ function drawDriversJS(c,d,t1,bu,x,y,w,h,J){
     c.text(rx,ry+0.07,_label(r,26),{fontsize:6.4,color:JSC.INK});c.text(rx,ry+0.19,tag,{fontsize:5.6,color:JSC.INK2});
     const bw=Math.max(0.02,bwm*Math.abs(v)/lim);c.rect(bx,ry+0.05,bw,0.15,chgColor(v,false));c.text(bx+bw+0.05,ry+0.125,`${v>0?"▲":"▼"} ${_sd(v)}`,{fontsize:6.6,weight:"bold",color:chgColor(v)})});
 }
+let JS_EDITS={};try{JS_EDITS=JSON.parse(localStorage.getItem("vqaJsEdits")||"{}")}catch(e){}   // "WK53|CA1" -> {sum:[overview, main factor, note], para}
+function jsEditKey(week,bu){return `${String(week).replace(/\D/g,"")}|${bu}`}
+function jsSaveEdits(){try{const k=Object.keys(JS_EDITS);while(k.length>40)delete JS_EDITS[k.shift()];localStorage.setItem("vqaJsEdits",JSON.stringify(JS_EDITS))}catch(e){}}
 function drawNeedsJS(c,df,x,y,w,h,t1,bu,d,J){
-  const [hap,why,watch]=jsSummaryQA(t1,bu,d,df,J);c.card(x,y,w,h);c.rect(x+0.02,y+0.02,0.07,h-0.04,"#e8a33d",0.004);
+  const ov=J._week!=null&&JS_EDITS[jsEditKey(J._week,bu)];
+  const [hap,why,watch]=ov&&ov.sum?ov.sum:jsSummaryQA(t1,bu,d,df,J);c.card(x,y,w,h);c.rect(x+0.02,y+0.02,0.07,h-0.04,"#e8a33d",0.004);
   const secs=[["Overview",hap],["Main factor",why],["Note",watch]];
   const layout=fs=>{const chars=Math.max(20,Math.trunc((w-0.55)*72/(fs*0.56)));const lh=fs*0.0215,lab=fs*0.030;const rows=[];let hh=0;
     secs.forEach(([label,ans])=>{rows.push(["label",label,hh]);hh+=lab;const pts=label!=="Overview"?ans.replace(/\.$/,"").split("; ").map(p=>p.trim()):[ans.replace(/\.$/,"")];
@@ -2722,7 +2743,8 @@ function wrBuild(inp){
       if(prev===null)check(false,`JS: no older file to compare with in ${inp.jsFolderName||"the JS folder"}`);
       else{const tf=newest(byWeek[inp.jsWeek]),lf=newest(byWeek[prev]);
         try{const rd=f=>wrRecords(wrSheet(wrReadBook(f.buf,f.name),/\.csv$/i.test(f.name)?0:J.sheet));
-          const r=jsRun(rd(tf),rd(lf),J,`WK${inp.jsWeek}`,inp.today);const pics=jsPictures(r.t1,r.cur,r.drv,J);
+          const r=jsRun(rd(tf),rd(lf),J,`WK${inp.jsWeek}`,inp.today);const pics=jsPictures(r.t1,r.cur,r.drv,{...J,_week:inp.jsWeek});
+          bus(J).forEach(bu=>{const e=JS_EDITS[jsEditKey(inp.jsWeek,bu)];if(e&&e.para)r.paragraphs[bu]=e.para});   // summary / paragraph edited on the JS stock page
           const gv={};bus(J).forEach(bu=>{const d=r.drv.filter(x=>x.BU===bu);gv[bu]={items:r.t1[bu].ITEM_COUNT,removed:jsLines(d.filter(x=>x.STATUS==="Removed"),true),qty:sum(d,x=>x.QTY),amount:r.t1[bu].AMOUNT,change:r.t1[bu].INVENTORY_CHANGE}});
           jsr={week:inp.jsWeek,sentence:r.sentence,paragraphs:r.paragraphs,pictures:pics,files:[tf.name,lf.name],gv};check(true,`JS: ${tf.name} vs ${lf.name}`)}
         catch(e){console.error(e);check(false,`JS: error while making the JS report (${e.message})`)}}}}
