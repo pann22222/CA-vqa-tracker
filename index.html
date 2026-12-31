@@ -1277,7 +1277,7 @@ async function connect(h){
   issues=await readExcel();await remember(h);
   $("connectBox").classList.add("hidden");$("app").classList.remove("hidden");
   setSync(`Connected to ${h.name} / ${fh.name}`,"ok");$("buBadge").textContent=teamBU;render();
-  setTimeout(async()=>{if(section!=="js")await jsWarm();if(section!=="lrr")await lrrWarm()},3000);   // read the newest LRR week quietly, so the LRR tab is ready when you open it
+  setTimeout(()=>{jsWarm();lrrWarm()},300);   // read the newest JS and LRR files right away, both at the same time, so those pages open without waiting   // read the newest LRR week quietly, so the LRR tab is ready when you open it
 }
 $("pickBtn").onclick=async()=>{try{await connect(await window.showDirectoryPicker({mode:"readwrite"}))}catch(e){if(e.name!=="AbortError")toast("Couldn't open that folder.")}};
 $("reloadBtn").onclick=async()=>{if(pendingSave&&!(await ask("You have changes that aren't saved to Excel yet. Reload anyway and lose them?")))return;issues=await readExcel();pendingSave=false;$("retryBtn").classList.add("hidden");render();toast("Reloaded from Excel")};
@@ -1326,7 +1326,7 @@ async function dataDirs(){if(!wrS){try{wrS=await wrLoadSettings()}catch(e){wrS=n
   const au=await wrAuto();for(const k of ["iqc","js","gvqa"]){const man=await wrIdbGet("wrm_"+k);wrDir[k]=man||(au[k]&&au[k][0])||wrDir[k]||await wrIdbGet("wr_"+k)}}
 const JSG=[["High","old + high amount","#d03b3b"],["Medium","high amount, not old yet","#e8a33d"],["Low value","old, low amount","#8a8984"],["Normal","not old, low amount","#d6d5cf"]];
 const JSA=[[0,30,"0–30 d"],[31,60,"31–60 d"],[61,90,"61–90 d"],[91,1e9,"Over 90 d"]];
-const JS={list:null,sel:null,cache:{},bu:"All",grp:"",age:"",quick:"",q:"",fa:"",fb:"",st:"cur",sort:null,page:0,pic:false,err:""};
+const JS={list:null,sel:null,cache:{},pend:{},bu:"All",grp:"",age:"",quick:"",q:"",fa:"",fb:"",st:"cur",sort:null,page:0,pic:false,err:""};
 const jsKey=v=>String(v??"").replace(/^'/,"").trim().toUpperCase();
 const jsBlank=v=>{const t=String(v??"").trim().toLowerCase();return !t||["nan","na","n/a","#n/a","-","--","none","null"].includes(t)};
 const jsMoney=v=>"$"+Math.round(v||0).toLocaleString();
@@ -1352,7 +1352,7 @@ async function renderJs(){const el=$("secJs");
     if(!JS.list.length){el.innerHTML=`<div class="panel"><b>No JS files in "${esc(wrDir.js.name)}".</b><p class="days">File names need "JS" and the week number, e.g. JS_Week53.xlsx.</p></div>`;JS.list=null;return}
     JS.sel=0}
   const key=JS.list[JS.sel].y+"-"+JS.list[JS.sel].n;
-  if(!JS.cache[key]){el.innerHTML=`<p class="days">Reading ${esc(JS.list[JS.sel].n)}…</p>`;try{JS.cache[key]=await jsLoad(JS.sel)}catch(e){console.error(e);el.innerHTML=`<div class="panel"><b>Couldn't read ${esc(JS.list[JS.sel].n)}.</b><p class="days">${esc(e.message)}</p></div>`;return}}
+  if(!JS.cache[key]){const sel=JS.sel;el.innerHTML=`<p class="days">Reading ${esc(JS.list[sel].n)}…</p>`;try{await jsGet(sel);if(section!=="js"||JS.sel!==sel)return}catch(e){console.error(e);el.innerHTML=`<div class="panel"><b>Couldn't read ${esc(JS.list[JS.sel].n)}.</b><p class="days">${esc(e.message)}</p></div>`;return}}
   jsDraw(JS.cache[key])}
 function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter(r=>r.st==="cur").map(r=>r.BU))].sort();if(JS.bu!=="All"&&!busAll.includes(JS.bu))JS.bu="All";
   const inBu=r=>JS.bu==="All"||r.BU===JS.bu,isF=r=>!!(jsNotes[r.k]&&jsNotes[r.k].flag);
@@ -1421,9 +1421,11 @@ function jsDetail(r,D){const n=jsNotes[r.k]||{},raw=r.raw||{};
 const LR={list:null,sel:0,cache:{},proj:"all",pend:{}};
 function lrrGet(it){const key=it.y+"-"+it.w;if(LR.cache[key])return Promise.resolve(LR.cache[key]);
   return LR.pend[key]||(LR.pend[key]=lrrLoad(it).catch(e=>({err:e.message,it})).then(d=>{LR.cache[key]=d;delete LR.pend[key];return d}))}
-async function lrrWarm(){try{await dataDirs();if(!wrS||!wrDir.iqc)return;if(!LR.list)LR.list=await lrrWeeks(wrDir.iqc);if(LR.list&&LR.list.length)await lrrGet(LR.list[0])}catch(e){}secNav()}
+async function lrrWarm(){try{await dataDirs();if(!wrS||!wrDir.iqc)return;if(!LR.list){const L=await lrrWeeks(wrDir.iqc);if(!L.length)return;LR.list=L;LR.sel=0}if(LR.list&&LR.list.length)await lrrGet(LR.list[0])}catch(e){}}
+function jsGet(i){const f=JS.list[i],k=f.y+"-"+f.n;if(JS.cache[k])return Promise.resolve(JS.cache[k]);
+  return JS.pend[k]||(JS.pend[k]=jsLoad(i).then(d=>{JS.cache[k]=d;delete JS.pend[k];return d},e=>{delete JS.pend[k];throw e}))}
 async function jsWarm(){try{await dataDirs();if(!wrS||!wrDir.js)return;if(!JS.list){const L=await jsFiles(wrDir.js,String(wrS.js.nameWord||"JS").toUpperCase());if(!L.length)return;JS.list=L;JS.sel=0}
-  if(JS.list&&JS.list.length){const k=JS.list[0].y+"-"+JS.list[0].n;if(!JS.cache[k])JS.cache[k]=await jsLoad(0)}}catch(e){}secNav()}
+  if(JS.list&&JS.list.length)await jsGet(0)}catch(e){}}
 async function lrrWeeks(root){const out=[];const scan=async(d,y)=>{for await(const [n,h] of d.entries()){if(h.kind!=="directory")continue;const w=wrFileWeek(n);if(w!==null&&!/^(19|20)\d\d$/.test(n.trim()))out.push({y,w,h,n})}};
   const yrs=[];for await(const [n,h] of root.entries())if(h.kind==="directory"&&/^(19|20)\d\d$/.test(n.trim()))yrs.push([+n.trim(),h]);
   if(yrs.length){for(const [y,h] of yrs)await scan(h,y)}else await scan(root,isoYear(new Date()));
@@ -1458,7 +1460,7 @@ async function renderLrr(){const el=$("secLrr");
     try{LR.list=await lrrWeeks(wrDir.iqc)}catch(e){el.innerHTML=`<div class="panel"><b>Couldn't read the LRR Report folder.</b><p class="days">${esc(e.message)}</p></div>`;return}
     if(!LR.list.length){el.innerHTML=`<div class="panel"><b>No week folders in "${esc(wrDir.iqc.name)}".</b><p class="days">Expected e.g. LRR Report › 2026 › WK 53.</p></div>`;LR.list=null;return}LR.sel=0}
   const it=LR.list[LR.sel],key=it.y+"-"+it.w;
-  if(!LR.cache[key]){if(!LR.pend[key])el.innerHTML="";el.innerHTML=`<p class="days">Reading the LRR files in ${esc(it.n)} (${it.y})… The first time a week is opened this can take a little while (OneDrive may need to download the files); after that it opens straight away.</p>`;await lrrGet(it);if(section!=="lrr"||LR.list[LR.sel]!==it)return}
+  if(!LR.cache[key]){if(!LR.pend[key])el.innerHTML="";el.innerHTML=`<p class="days">Reading the LRR files in ${esc(it.n)} (${it.y})… The first time a week is opened this can take a little while (OneDrive may need to download the files); after that it opens straight away.</p>`;await lrrGet(it);const cur=LR.list[LR.sel];if(section!=="lrr"||!cur||cur.y+"-"+cur.w!==key)return}
   lrrDraw(LR.cache[key])}
 function lrrDraw(D){secNav();const el=$("secLrr"),opts=LR.list.map((x,i)=>`<option value="${i}"${i===LR.sel?" selected":""}>WK${String(x.w).padStart(2,"0")} ${x.y}${i===0?" (newest)":""}</option>`).join("");
   const head=w=>`<div class="js-h"><h2>${esc(teamBU)} LRR – Week ${w}</h2><span class="days">From ${esc(wrDir.iqc.name)} › ${D.it.y} › ${esc(D.it.n)} &nbsp;<select id="lrWk" aria-label="Week">${opts}</select></span></div>`;
