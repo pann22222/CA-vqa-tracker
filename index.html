@@ -35,7 +35,7 @@ h1{font-size:20px;font-weight:600;margin:0}
 .pickme{outline:3px solid #f0a020;outline-offset:2px}
 .np-l{font-size:13px;font-weight:600;margin:0 0 6px}#npDlg input[type=date]{border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:var(--card)}.np-res{background:#e6f1fb;color:#0c447c;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
 .apph{display:flex;align-items:center;gap:10px}.bubig{background:var(--accent-bg);color:var(--accent);font-size:22px;font-weight:700;border-radius:10px;padding:2px 12px;letter-spacing:.5px}.bubig:empty{display:none}
-.mnav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-6px 0 14px}.mnav button{border:0;background:none;padding:10px 16px;font:inherit;font-size:15px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;border-radius:0}.mnav button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
+.mnav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin:-6px 0 14px}.mnav button{border:0;background:none;padding:12px 22px;font:inherit;font-size:18px;color:var(--sub);border-bottom:3px solid transparent;cursor:pointer;border-radius:0}.mnav button[aria-pressed=true]{color:var(--ink);border-bottom-color:var(--accent);font-weight:600}
 .js-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}.js-h h2{margin:0;font-size:20px}
 .js-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.js-tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .js-read{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
@@ -298,7 +298,6 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
       <div id="sync" class="sync">Not connected</div>
     </div>
     <div class="actions">
-      <button class="btn primary" id="newBtn">+ New issue</button>
       <button class="btn hidden" id="retryBtn" style="color:var(--danger)">Retry save</button>
       <details class="menu"><summary class="btn">Reports ▾</summary><div class="mlist right" role="menu">
         <button id="wrBtn" role="menuitem">Weekly report<small>PowerPoint + GVQA Excel</small></button>
@@ -321,7 +320,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <section class="att" id="att"></section>
   <section class="toolbar">
     <div class="tabs" id="tabs" role="tablist"><button data-v="board">Board</button><button data-v="table">Table</button><button data-v="dash">Dashboard</button><button data-v="tasks">Tasks</button></div>
-    <input id="q" type="search" placeholder="Search part, P/N, supplier, notes">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><input id="q" type="search" placeholder="Search part, P/N, supplier, notes"><button class="btn primary" id="newBtn">+ New issue</button></div>
   </section>
   <section class="chips" id="chips"></section>
   <section id="vBoard"></section>
@@ -858,7 +857,7 @@ function openWeekDlg(){const c=wkCfg(),opt=WK_DAYS.map((d,i)=>`<option value="${
 let section=ls("vqaSec","issues");
 function secNav(){$("mnav").querySelectorAll("button").forEach(b=>{b.setAttribute("aria-pressed",b.dataset.s===section);b.onclick=()=>{section=b.dataset.s;lsSet("vqaSec",section);render()}});
   $("secIssues").classList.toggle("hidden",section!=="issues");$("secJs").classList.toggle("hidden",section!=="js");$("secLrr").classList.toggle("hidden",section!=="lrr");
-  $("appTitle").textContent="VQA tracker";$("newBtn").textContent=`+ New ${teamBU} issue`}
+  $("appTitle").textContent="VQA tracker"}
 function render(){
   secNav();if(section==="js"){renderJs();return}if(section==="lrr"){renderLrr();return}
   issues.forEach(i=>{if(STATUS_MERGE[i.status])i.status=STATUS_MERGE[i.status]});
