@@ -287,7 +287,7 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
         <button id="reloadBtn" role="menuitem">Reload from Excel</button>
         <button id="changeBtn" role="menuitem">Change folder</button>
         <button id="teamBtn" role="menuitem">Team name (BU)</button>
-        <button id="cleanBtn" role="menuitem">Clean up unused photos</button></div></details>
+        <button id="cleanBtn" role="menuitem">Clean up unused files</button></div></details>
     </div>
   </header>
 
@@ -342,8 +342,8 @@ button.prow{cursor:pointer}button.prow:hover{background:var(--bg)}
   <div class="row"><button class="btn" id="npCancel">Cancel</button><button class="btn primary" id="npGo">Download summary</button></div>
 </div></div>
 <div class="dialog" id="clnDlg"><div class="box" style="max-width:760px;width:94vw;max-height:92vh;display:flex;flex-direction:column">
-  <h3 style="margin:0 0 4px;font-size:16px">Clean up unused photos</h3>
-  <p class="days" style="margin:0 0 10px">These photos are in the photos folder but no issue uses them (for example photos of deleted issues). Tick the ones to delete. Deleting cannot be undone.</p>
+  <h3 style="margin:0 0 4px;font-size:16px">Clean up unused files</h3>
+  <p class="days" style="margin:0 0 10px">These files are not used any more: issue photos no issue uses, and task files no task uses (for example from deleted issues or tasks). Tick the ones to delete. Deleting cannot be undone.</p>
   <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><button class="btn small" id="clnAll">Select all</button><button class="btn small" id="clnNone">Select none</button><span id="clnRes" class="days" aria-live="polite" style="margin-left:auto"></span></div>
   <div id="clnGrid" style="flex:1;min-height:120px;overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;padding:2px"></div>
   <div class="row" style="margin-top:12px"><button class="btn" id="clnCancel">Cancel</button><button class="btn danger" id="clnGo">Delete selected</button></div>
@@ -941,9 +941,9 @@ function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.pa
   $("tkSave").onclick=async()=>{["title","type","pic","status","due","doneDate","issue","location","note"].forEach(k=>T[k]=$("tk_"+k).value.trim());if(!T.title){$("tk_title").focus();return}
     if(T.status==="Done"&&!T.doneDate)T.doneDate=todayISO();if(T.status!=="Done")T.doneDate="";
     const ok=await commit(()=>{const i=tasks.findIndex(x=>x.id===T.id);if(i>=0)tasks[i]=T;else tasks.push(T)});close();toast(ok?"Task saved":"Saved here, not in Excel yet");render()};
-  $("tkDel").onclick=async()=>{if(!confirmDel(T.title))return;await commit(()=>{tasks=tasks.filter(x=>x.id!==T.id)});close();render()};
+  $("tkDel").onclick=async()=>{if(!(await ask(`Delete the task "${T.title||"(no title)"}"? Its files stay in the task_files folder – use ⋯ → Clean up unused files to remove them.`)))return;await commit(()=>{tasks=tasks.filter(x=>x.id!==T.id)});close();render()};
   $("tkDlg").classList.add("open");setTimeout(()=>$("tk_title").focus(),30)}
-function confirmDel(t){return window.confirm(`Delete the task "${t}"? (Files stay in the task_files folder.)`)}
+
 
 /* ---------- Dashboard: performance by year / month ---------- */
 let pfYear=null,pfMode="year",pfMonth=null;
@@ -1465,7 +1465,7 @@ $("saveBtn").onclick=async()=>{
   $("saveBtn").disabled=false;closeEditor(true);toast(ok?"Saved to Excel":"Saved here, but not yet in Excel")
 };
 $("delBtn").onclick=async()=>{
-  if(!(await ask(`Delete ${editing.id} from the Excel file? Its photos stay in the photos folder.`)))return;
+  if(!(await ask(`Delete ${editing.id} from the Excel file? Its photos stay in the photos folder – use ⋯ → Clean up unused files to remove them.`)))return;
   const id=editing.id;editing._added=[];
   const ok=await commit(()=>{issues=issues.filter(i=>i.id!==id)});closeEditor(true);toast(ok?"Deleted":"Deleted here, but not yet in Excel")
 };
@@ -1474,21 +1474,25 @@ $("cleanBtn").onclick=async()=>{
   $("cleanBtn").closest("details")?.removeAttribute("open");
   if(!photosH){toast("Open your tracker folder first");return}
   if(pendingSave){toast("Please wait until saving is finished, then try again");return}
-  const used=new Set();issues.forEach(i=>(i.photos||[]).forEach(n=>used.add(String(n).trim())));
-  const un=[];try{for await(const [n,h] of photosH.entries())if(h.kind==="file"&&!used.has(n))un.push(n)}catch(e){toast("Could not read the photos folder");return}
-  if(!un.length){toast("No unused photos – the photos folder is already clean");return}
-  un.sort();const urls=[],sel=new Set(un);
+  // unused = a file in photos/ that no issue uses, or a file in task_files/ that no task uses
+  const usedP=new Set(),usedT=new Set();issues.forEach(i=>(i.photos||[]).forEach(n=>usedP.add(String(n).trim())));(typeof tasks!=="undefined"?tasks:[]).forEach(t=>(t.files||[]).forEach(n=>usedT.add(String(n).trim())));
+  const un=[];
+  try{for await(const [n,h] of photosH.entries())if(h.kind==="file"&&!usedP.has(n))un.push({d:photosH,n,where:"Issue photo"})}catch(e){toast("Could not read the photos folder");return}
+  try{const td=await dirH.getDirectoryHandle("task_files");for await(const [n,h] of td.entries())if(h.kind==="file"&&!usedT.has(n))un.push({d:td,n,where:"Task file"})}catch(e){}
+  if(!un.length){toast("No unused files – the photos and task_files folders are already clean");return}
+  un.sort((a,b)=>a.where.localeCompare(b.where)||a.n.localeCompare(b.n));const urls=[],sel=new Set(un.map((_,k)=>k));
   const close=()=>{$("clnDlg").classList.remove("open");urls.forEach(u=>URL.revokeObjectURL(u));$("clnGrid").innerHTML=""};
-  const res=()=>{$("clnRes").textContent=`${sel.size} of ${un.length} selected`;$("clnGo").disabled=!sel.size;$("clnGo").textContent=sel.size?`Delete ${sel.size} photo${sel.size===1?"":"s"}`:"Delete selected"};
-  $("clnGrid").innerHTML=un.map((n,k)=>`<label style="border:1px solid var(--line2);border-radius:8px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;background:var(--card)"><div style="height:100px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:5px;overflow:hidden"><img data-cln-img="${k}" alt="${esc(n)}" style="max-width:100%;max-height:100%;object-fit:contain"></div><span style="display:flex;gap:6px;align-items:center;font-size:12px;min-width:0"><input type="checkbox" data-cln="${k}" checked style="width:auto;flex:none"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(n)}">${esc(n)}</span></span></label>`).join("");
-  un.forEach(async(n,k)=>{try{const f=await (await photosH.getFileHandle(n)).getFile();const u=URL.createObjectURL(f);urls.push(u);const im=document.querySelector(`[data-cln-img="${k}"]`);if(im){if(/^image\//.test(f.type)||/\.(jpe?g|png|gif|webp|bmp)$/i.test(n))im.src=u;else im.replaceWith(Object.assign(document.createElement("span"),{className:"days",textContent:"(not a picture)"}))}}catch(e){}});
-  document.querySelectorAll("[data-cln]").forEach(c=>c.onchange=()=>{const n=un[+c.dataset.cln];c.checked?sel.add(n):sel.delete(n);c.closest("label").style.opacity=c.checked?1:.55;res()});
+  const res=()=>{$("clnRes").textContent=`${sel.size} of ${un.length} selected`;$("clnGo").disabled=!sel.size;$("clnGo").textContent=sel.size?`Delete ${sel.size} file${sel.size===1?"":"s"}`:"Delete selected"};
+  const nice=n=>n.replace(/^T\d+_/,"");
+  $("clnGrid").innerHTML=un.map((u,k)=>`<label style="border:1px solid var(--line2);border-radius:8px;padding:6px;cursor:pointer;display:flex;flex-direction:column;gap:4px;background:var(--card)"><div data-cln-box="${k}" style="height:100px;display:flex;align-items:center;justify-content:center;background:var(--bg);border-radius:5px;overflow:hidden;font-size:30px">📄</div><span class="days" style="font-size:11px">${u.where}</span><span style="display:flex;gap:6px;align-items:center;font-size:12px;min-width:0"><input type="checkbox" data-cln="${k}" checked style="width:auto;flex:none"><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(nice(u.n))}">${esc(nice(u.n))}</span></span></label>`).join("");
+  un.forEach(async(u,k)=>{if(!/\.(jpe?g|png|gif|webp|bmp)$/i.test(u.n))return;try{const f=await (await u.d.getFileHandle(u.n)).getFile();const url=URL.createObjectURL(f);urls.push(url);const bx=document.querySelector(`[data-cln-box="${k}"]`);if(bx)bx.innerHTML=`<img alt="${esc(u.n)}" src="${url}" style="max-width:100%;max-height:100%;object-fit:contain">`}catch(e){}});
+  document.querySelectorAll("[data-cln]").forEach(c=>c.onchange=()=>{const k=+c.dataset.cln;c.checked?sel.add(k):sel.delete(k);c.closest("label").style.opacity=c.checked?1:.55;res()});
   const setAll=v=>document.querySelectorAll("[data-cln]").forEach(c=>{if(c.checked!==v){c.checked=v;c.onchange()}});
   $("clnAll").onclick=()=>setAll(true);$("clnNone").onclick=()=>setAll(false);$("clnCancel").onclick=close;
-  $("clnGo").onclick=async()=>{const list=un.filter(n=>sel.has(n));if(!list.length)return;
-    if(!(await ask(`Delete ${list.length} photo${list.length===1?"":"s"}? This cannot be undone.`)))return;
-    let ok=0;for(const n of list){try{await photosH.removeEntry(n);ok++}catch(e){}}
-    urlCache.clear();close();toast(ok===list.length?`Deleted ${ok} unused photo${ok===1?"":"s"}`:`Deleted ${ok} of ${list.length} – some could not be deleted`)};
+  $("clnGo").onclick=async()=>{const list=un.filter((_,k)=>sel.has(k));if(!list.length)return;
+    if(!(await ask(`Delete ${list.length} file${list.length===1?"":"s"}? This cannot be undone.`)))return;
+    let ok=0;for(const u of list){try{await u.d.removeEntry(u.n);ok++}catch(e){}}
+    urlCache.clear();close();toast(ok===list.length?`Deleted ${ok} unused file${ok===1?"":"s"}`:`Deleted ${ok} of ${list.length} – some could not be deleted`)};
   res();$("clnDlg").classList.add("open")};
 
 /* ---------- photos (saved as files in the photos folder) ---------- */
