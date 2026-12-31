@@ -1146,7 +1146,10 @@ function buildSheet(list){
 async function writeExcel(){
   const f=await fileH.getFile();
   if(!backedUp){try{const b=await dirH.getDirectoryHandle("backups",{create:true});const st=new Date().toISOString().slice(0,16).replace(/[-:T]/g,"");
-      const bh=await b.getFileHandle(f.name.replace(/\.xlsx$/i,"")+"_backup_"+st+".xlsx",{create:true});const w=await bh.createWritable();await w.write(await f.arrayBuffer());await w.close();backedUp=true}catch(e){}}
+      const bh=await b.getFileHandle(f.name.replace(/\.xlsx$/i,"")+"_backup_"+st+".xlsx",{create:true});const w=await bh.createWritable();await w.write(await f.arrayBuffer());await w.close();backedUp=true;
+      // keep only the newest 5 backups of this tracker (names end with _backup_YYYYMMDDHHMM.xlsx, so sorting by name = by date)
+      const pre=f.name.replace(/\.xlsx$/i,"")+"_backup_",old=[];for await(const [n,h] of b.entries())if(h.kind==="file"&&n.startsWith(pre)&&/\.xlsx$/i.test(n))old.push(n);
+      old.sort().reverse().slice(5).forEach(n=>b.removeEntry(n).catch(()=>{}))}catch(e){}}
   const wb=XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb,buildSheet([...issues].sort((a,b)=>(SEV_ORDER[a.severity]??9)-(SEV_ORDER[b.severity]??9))),"VQA Issues");   // rows: Critical, then Major, then Minor (same order as before inside each)
   (wbOrig?wbOrig.SheetNames:[]).filter(n=>n!=="VQA Issues"&&n!=="Tasks"&&n!=="Settings").forEach(n=>XLSX.utils.book_append_sheet(wb,wbOrig.Sheets[n],n));
