@@ -2536,8 +2536,8 @@ function wrBuild(inp){
 async function wrIdbPut(k,v){try{const d=await idb();d.transaction("h","readwrite").objectStore("h").put(v,k)}catch(e){}}
 async function wrIdbGet(k){try{const d=await idb();return await new Promise(r=>{const q=d.transaction("h").objectStore("h").get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)})}catch(e){return null}}
 let wrAutoFound={},wrS=null;const wrDir={iqc:null,js:null,gvqa:null},wrSrc={iqc:"",js:"",gvqa:""};
-// find the data folders by name inside the tracker folder (or the folder picked above it): "LRR Report" → IQC, "JS data" → JS, a folder with "GVQA" → GVQA Excel
-const WR_AUTO={iqc:/LRR|IQC/i,js:/^JS\b|JS[ _-]?(data|stock)/i,gvqa:/GVQA/i};
+// find the data folders by name inside the tracker folder (or the folder picked above it): "LRR Report" → IQC, "JS data" → JS, "Weekly Report" or a folder with "GVQA" → GVQA Excel
+const WR_AUTO={iqc:/LRR|IQC/i,js:/^JS\b|JS[ _-]?(data|stock)/i,gvqa:/GVQA|Weekly[ _-]?Report/i};
 async function wrAuto(){const out={iqc:null,js:null,gvqa:null},roots=[dirH];const r=await wrIdbGet("root");if(r&&r!==dirH)roots.push(r);
   for(const R of roots){if(!R)continue;try{if((await R.queryPermission({mode:"readwrite"}))!=="granted")continue;
     for await(const [name,h] of R.entries()){if(h.kind!=="directory")continue;for(const k of Object.keys(out))if(!out[k]&&WR_AUTO[k].test(name))out[k]=[h,R.name]}}catch(e){}}
@@ -2786,7 +2786,7 @@ async function gvqaRun(dir,week,D){
   const K=key(yr,week),same=files.filter(f=>key(f.y,f.w)===K),older=files.filter(f=>key(f.y,f.w)<K);
   const src=same.length?same.sort((a,b)=>b.name.localeCompare(a.name))[0]:older.sort((a,b)=>key(b.y,b.w)-key(a.y,a.w)||b.name.localeCompare(a.name))[0];
   if(!src)throw new Error(`no GVQA Excel for WK${week} or earlier in "${dir.name}"`);
-  const out=key(src.y,src.w)===K?src.name:src.name.replace(/WK\s*\d+/i,"WK"+String(week).padStart(2,"0")).replace(/_R\d+(?=\.xlsx$)/i,"_R00").replace(/(^|[^\d])20\d\d(?!\d)/,(m0,p1)=>p1+yr);
+  const out=key(src.y,src.w)===K?src.name:src.name.replace(/WK\s*\d+/i,"WK"+String(week).padStart(2,"0")).replace(/([_ ])R\d+(?=\.xlsx$)/i,"$1R00").replace(/(^|[^\d])20\d\d(?!\d)/,(m0,p1)=>p1+yr);
   const mw=monthWeeks(week),prev=[],missing=[];
   for(const w of mw.weeks.filter(w=>w<week)){const f=files.filter(x=>x.w===w&&x.y===yr).sort((a,b)=>b.name.localeCompare(a.name))[0];if(!f){missing.push(w);continue}
     try{const v=await gvqaWeekValues(await (await f.h.getFile()).arrayBuffer(),D.site);if(v)prev.push({w,vals:v.vals,file:f.name});else missing.push(w)}catch(e){missing.push(w)}}
