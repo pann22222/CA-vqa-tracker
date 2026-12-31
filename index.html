@@ -2224,12 +2224,15 @@ function median(a){const s=[...a].sort((x,y)=>x-y);if(!s.length)return NaN;const
 function jsPriority(df,J){const lim=J.highAmount!==null&&J.highAmount!==undefined?J.highAmount:(df.length?median(df.map(r=>r.amt)):0);
   return {d:df.map(r=>{const old=!isNA(r.DAYS)&&r.DAYS>J.oldDays,high=r.amt>=lim;return {...r,HAS_ACTION:df.hasAction!==false&&_clean(r.action)!=="",GROUP:old&&high?"1 High":(!old&&high?"2 Medium":(old&&!high?"3 Low value":"4 Normal"))}}),limit:lim}}
 function _trend_word(chg,last){if(!last)return chg>0?"new":"almost unchanged";const pct=chg/last;if(Math.abs(pct)<0.02)return "almost unchanged";const w=pct>0?"up":"down";if(Math.abs(pct)<0.10)return `${w} slightly (${fmtPct(pct,0,true)})`;return `${w} ${fmtPct(Math.abs(pct))}`}
+// "items" = lines in the JS file (one part no. can have several lines); removed parts count their lines from last week
+const jsLines=(arr,last)=>Math.trunc(sum(arr,r=>last?r.ITEMS_LAST:r.ITEMS));
 function jsSummaryQA(t1,bu,d,df,J){
   const plural=(n,w="item")=>`${n} ${w}${n!==1?"s":""}`;
   const amtNow=t1[bu].AMOUNT,amtLast=t1[bu].LAST_AMOUNT,ch=amtNow-amtLast;
   const nNow=sum(d,r=>r.ITEMS),nLast=sum(d,r=>r.ITEMS_LAST),qNow=sum(d,r=>r.QTY),qLast=sum(d,r=>r.QTY_LAST);
   const rem=d.filter(r=>r.STATUS==="Removed"),nw=d.filter(r=>r.STATUS==="New"),chg=d.filter(r=>r.STATUS==="Changed");
   const groups=[["removed",rem,-sum(rem,r=>r.AMOUNT_LAST)],["added",nw,sum(nw,r=>r.AMOUNT)],["changed in QTY/price",chg,sum(chg,r=>r.CHANGE)]];
+  const cnt=g=>{const n=jsLines(g[1],g[0]==="removed"),p=g[1].length;return plural(n)+(p!==n?` (${plural(p,"part no.").replace("part no.s","part nos.")})`:"")};
   const moved=groups.filter(g=>g[1].length&&pyRound(g[2])!==0);
   const biggest=moved.length?Math.max(...moved.map(g=>Math.abs(g[2]))):0;
   const balanced=!!biggest&&Math.abs(ch)<J.balanceShare*biggest;
@@ -2239,13 +2242,13 @@ function jsSummaryQA(t1,bu,d,df,J){
   const maxBy=(arr,f)=>arr.reduce((b,x)=>f(x)>f(b)?x:b,arr[0]);
   let why;
   if(!moved.length)why="No item was added, removed or changed.";
-  else if(balanced){const top2=[...moved].sort((a,b)=>Math.abs(b[2])-Math.abs(a[2])).slice(0,2);why=top2.map(g=>`${plural(g[1].length)} ${g[0]}`).join(" and ")+" balance each other out"}
+  else if(balanced){const top2=[...moved].sort((a,b)=>Math.abs(b[2])-Math.abs(a[2])).slice(0,2);why=top2.map(g=>`${cnt(g)} ${g[0]}`).join(" and ")+" balance each other out"}
   else{const same=moved.filter(g=>(g[2]>0)===(ch>0));const main=same.length?maxBy(same,g=>Math.abs(g[2])):maxBy(moved,g=>Math.abs(g[2]));
-    why=`Mainly ${plural(main[1].length)} ${main[0]}`;
+    why=`Mainly ${cnt(main)} ${main[0]}`;
     const g=main[1].map((r,i)=>[r,i]).sort((a,b)=>Math.abs(b[0].CHANGE)-Math.abs(a[0].CHANGE)||a[1]-b[1]).map(x=>x[0]);
     if(g.length&&Math.abs(g[0].CHANGE)>=0.6*Math.abs(main[2]))why+=`, mostly ${_label(g[0],30)}`;
     const other=moved.filter(x=>x!==main&&(x[2]>0)!==(main[2]>0));
-    if(other.length){const o=maxBy(other,x=>Math.abs(x[2]));if(Math.abs(o[2])>=0.3*Math.abs(main[2]))why+=`, partly offset by ${plural(o[1].length)} ${o[0]}`}}
+    if(other.length){const o=maxBy(other,x=>Math.abs(x[2]));if(Math.abs(o[2])>=0.3*Math.abs(main[2]))why+=`, partly offset by ${cnt(o)} ${o[0]}`}}
   if(moved.length&&pcsPct-amtPct>0.20)why+=pcsPct>0?"; the extra pieces are mostly low-value items":"; the items that left were high-value";
   else if(moved.length&&amtPct-pcsPct>0.20)why+=amtPct>0?"; the extra amount comes from a few high-value items":"; the pieces that left were mostly low-value";
   why+=".";
@@ -2283,9 +2286,9 @@ function jsSentenceDetail(t1,drv,J){
     const name=r=>String(isNA(r.DESCRIPTION)?"nan":r.DESCRIPTION).trim()?_label(r,40).replace(` (${r.PART_NO})`,""):String(r.PART_NO);
     if(verb==="stayed about the same"){parts.push(`stayed about the same in ${bu} (${_sd(ch)})`);continue}
     let why,top;
-    if(ch>0){if(sum(nw,r=>r.AMOUNT)>=sum(chg.filter(r=>r.CHANGE>0),r=>r.CHANGE)){why=`${nw.length} new item${nw.length!==1?"s":""} coming in`;top=nlargest(nw,1,r=>r.CHANGE)}
+    if(ch>0){if(sum(nw,r=>r.AMOUNT)>=sum(chg.filter(r=>r.CHANGE>0),r=>r.CHANGE)){{const n=jsLines(nw);why=`${n} new item${n!==1?"s":""} coming in`};top=nlargest(nw,1,r=>r.CHANGE)}
       else{why="higher quantity or value on existing items";top=nlargest(chg.filter(r=>r.CHANGE>0),1,r=>r.CHANGE)}}
-    else{if(sum(rem,r=>r.AMOUNT_LAST)>=-sum(chg.filter(r=>r.CHANGE<0),r=>r.CHANGE)){why=`${rem.length} item${rem.length!==1?"s":""} being removed`;top=nsmallest(rem,1,r=>r.CHANGE)}
+    else{if(sum(rem,r=>r.AMOUNT_LAST)>=-sum(chg.filter(r=>r.CHANGE<0),r=>r.CHANGE)){{const n=jsLines(rem,true);why=`${n} item${n!==1?"s":""} being removed`};top=nsmallest(rem,1,r=>r.CHANGE)}
       else{why="lower quantity or value on existing items";top=nsmallest(chg.filter(r=>r.CHANGE<0),1,r=>r.CHANGE)}}
     const lead=top.length?` (led by ${name(top[0])} ${_sd(top[0].CHANGE)})`:"";
     parts.push(`${verb} in ${bu} by ${_fmt(Math.abs(ch))}${pct}, mainly from ${why}${lead}`)}
@@ -2307,13 +2310,13 @@ function jsParagraph(t1,bu,d,J,weekLabel){
   let text;
   if(up){let why;if(newAmt>=upAmt){const hv=nw.length&&mean(nw,r=>r.AMOUNT)>avg;why=`${many(nw.length,"a","several")} ${hv?"high-value ":""}${many(nw.length,"item was","items were")} added compared with ${lastList}`}else why="existing items went up in quantity or value";
     const main=nlargest(d.filter(r=>r.CHANGE>0),1,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The increase is primarily driven by "+dtxt(main,"Increased")+". ";
-    if(rem.length||downAmt)text+=downAmt?`In contrast, ${rem.length} removed ${many(rem.length,"item","items")} and lower values on existing items took away ${_fmt(remAmt+downAmt)}, which was not enough to offset the increase.`:`In contrast, ${rem.length} removed ${many(rem.length,"item","items")} took away ${_fmt(remAmt)}, which was not enough to offset the increase.`;
+    if(rem.length||downAmt)text+=downAmt?`In contrast, ${jsLines(rem,true)} removed ${many(jsLines(rem,true),"item","items")} and lower values on existing items took away ${_fmt(remAmt+downAmt)}, which was not enough to offset the increase.`:`In contrast, ${jsLines(rem,true)} removed ${many(jsLines(rem,true),"item","items")} took away ${_fmt(remAmt)}, which was not enough to offset the increase.`;
     else text+="In contrast, no items were removed this week, so nothing offset the increase."}
   else{let why;if(remAmt>=downAmt){const hv=rem.length&&mean(rem,r=>r.AMOUNT_LAST)>avg;why=`${many(rem.length,"a","several")} ${hv?"high-value ":""}${many(rem.length,"component was","components were")} removed from ${lastList}`}else why="existing items went down in quantity or value";
     const main=nsmallest(d.filter(r=>r.CHANGE<0),1,r=>r.CHANGE);text=head+`the total amount ${tw} ${cnt} because ${why}. `;text+="The reduction is primarily driven by "+dtxt(main,"Decreased")+". ";
     if(nw.length){const np=Math.trunc(sum(nw,r=>r.NO_PRICE));const low=rem.length&&mean(nw,r=>r.AMOUNT)<mean(rem,r=>r.AMOUNT_LAST);const desc=[];if(low)desc.push("mostly low-cost");if(np)desc.push(`${np} with missing pricing data`);
       const extra=desc.length?` (${desc.join(" and ")})`:"";
-      text+=remAmt>=downAmt?`In contrast, the ${nw.length} newly added ${many(nw.length,"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the impact of the removed items.`:`In contrast, the ${nw.length} newly added ${many(nw.length,"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the reduction.`}
+      text+=remAmt>=downAmt?`In contrast, the ${jsLines(nw)} newly added ${many(jsLines(nw),"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the impact of the removed items.`:`In contrast, the ${jsLines(nw)} newly added ${many(jsLines(nw),"item","items")}${extra} added ${_fmt(newAmt)}, which could not offset the reduction.`}
     else text+="In contrast, no new items were added this week."}
   return text;
 }
@@ -2542,7 +2545,7 @@ function jsPictures(t1,cur,drv,J){
     const nTop=Math.max(Math.min(J.topSmall,df.length),1);let row1=Math.max(hTop(nTop),2.02+J.priorityTop*0.46+0.05),row2=hDrv(J.driverN);
     let H=2*M+H_SUM+G+row1+G+row2,W;if(H*ratio>=13.333)W=H*ratio;else{W=13.333;const ex=W/ratio-H;row1+=ex/2;row2+=ex/2;H=W/ratio}
     const c=new MCanvas(W,H,DPI),inner=W-2*M;
-    drawSummaryJS(c,t1,bu,buColor,M,M,inner,H_SUM,[sum(d,r=>r.QTY),sum(d,r=>r.QTY_LAST)],sum(d,r=>r.ITEMS_LAST),{n:d.filter(r=>r.STATUS==="Removed").length,amt:sum(d.filter(r=>r.STATUS==="Removed"),r=>r.AMOUNT_LAST)});
+    drawSummaryJS(c,t1,bu,buColor,M,M,inner,H_SUM,[sum(d,r=>r.QTY),sum(d,r=>r.QTY_LAST)],sum(d,r=>r.ITEMS_LAST),{n:jsLines(d.filter(r=>r.STATUS==="Removed"),true),amt:sum(d.filter(r=>r.STATUS==="Removed"),r=>r.AMOUNT_LAST)});
     const y1=M+H_SUM+G,sumW=inner*0.22,left=inner-G-sumW,w1=left*0.32,w2=left-G-w1;
     drawTopJS(c,df,buColor,M,y1,w1,row1,d,J);drawPriorityJS(c,df,M+w1+G,y1,w2,row1,J);
     const y2=y1+row1+G;drawDriversJS(c,d,t1,bu,M,y2,left,row2,J);drawNeedsJS(c,df,M+left+G,y1,sumW,row1+G+row2,t1,bu,d,J);
@@ -2615,7 +2618,7 @@ function drawDriversJS(c,d,t1,bu,x,y,w,h,J){
   c.text(x+0.15,y+0.22,"Weekly change breakdown",{fontsize:9.5,weight:"bold",color:JSC.INK});
   c.text(x+0.15,y+0.40,"Last week  →  minus items gone  →  plus new items  →  ± items with QTY/price change  =  this week",{fontsize:6,color:JSC.INK2});
   c.text(x+leftW,y+0.22,`Items ${fmtComma(li)} → ${fmtComma(ci)} (${iw})  ·  ${fmtComma(Math.trunc(ql))} → ${fmtComma(Math.trunc(qc))} pcs`,{fontsize:7,color:JSC.INK2,ha:"right"});
-  const items=[li,rem.length,nw.length,chg.length,ci],names=["Last week","Removed","New","Changed","This week"],kinds=["total","step","step","step","total"];
+  const items=[li,jsLines(rem,true),jsLines(nw),jsLines(chg),ci],names=["Last week","Removed","New","Changed","This week"],kinds=["total","step","step","step","total"];
   const amtV=[la,-sum(rem,r=>r.AMOUNT_LAST),sum(nw,r=>r.AMOUNT),sum(chg,r=>r.CHANGE),ca],pcsV=[ql,-sum(rem,r=>r.QTY_LAST),sum(nw,r=>r.QTY),sum(chg,r=>r.QTY-r.QTY_LAST),qc];
   const gw=(leftW-0.15-0.18)/2;
   [["AMOUNT",amtV,""],["PIECES (QTY)",pcsV," pcs"]].forEach(([title,vals,unit],gi)=>{const gx=x+0.15+gi*(gw+0.18);c.rect(gx,y+0.52,gw,h-0.52-0.12,"#e8f0fb",0.006,-5);
@@ -2715,7 +2718,7 @@ function wrBuild(inp){
       else{const tf=newest(byWeek[inp.jsWeek]),lf=newest(byWeek[prev]);
         try{const rd=f=>wrRecords(wrSheet(wrReadBook(f.buf,f.name),/\.csv$/i.test(f.name)?0:J.sheet));
           const r=jsRun(rd(tf),rd(lf),J,`WK${inp.jsWeek}`,inp.today);const pics=jsPictures(r.t1,r.cur,r.drv,J);
-          const gv={};bus(J).forEach(bu=>{const d=r.drv.filter(x=>x.BU===bu);gv[bu]={items:r.t1[bu].ITEM_COUNT,removed:d.filter(x=>x.STATUS==="Removed").length,qty:sum(d,x=>x.QTY),amount:r.t1[bu].AMOUNT,change:r.t1[bu].INVENTORY_CHANGE}});
+          const gv={};bus(J).forEach(bu=>{const d=r.drv.filter(x=>x.BU===bu);gv[bu]={items:r.t1[bu].ITEM_COUNT,removed:jsLines(d.filter(x=>x.STATUS==="Removed"),true),qty:sum(d,x=>x.QTY),amount:r.t1[bu].AMOUNT,change:r.t1[bu].INVENTORY_CHANGE}});
           jsr={week:inp.jsWeek,sentence:r.sentence,paragraphs:r.paragraphs,pictures:pics,files:[tf.name,lf.name],gv};check(true,`JS: ${tf.name} vs ${lf.name}`)}
         catch(e){console.error(e);check(false,`JS: error while making the JS report (${e.message})`)}}}}
   /* ---- NPI & MP sentences ---- */
