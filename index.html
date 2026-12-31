@@ -1170,12 +1170,20 @@ async function writeExcel(){
 }
 async function commit(changeFn){
   // if the Excel file was changed outside this page (e.g. edited in Excel), re-read it first so nothing is lost
-  try{const f=await fileH.getFile();if(f.lastModified!==loadedMod){const fresh=await readExcel();issues=fresh}}catch(e){}
+  try{const f=await fileH.getFile();if(!pendingSave&&f.lastModified!==loadedMod){const fresh=await readExcel();issues=fresh}}catch(e){}   // not while changes are waiting to be saved, or they would be lost
   changeFn();
-  try{await writeExcel();pendingSave=false;setSync(`Saved to ${fileH.name} at ${new Date().toTimeString().slice(0,5)}`,"ok");$("retryBtn").classList.add("hidden");return true}
-  catch(e){console.error(e);pendingSave=true;setSync("Not saved: close the Excel file if it's open, then press Retry save","warn");$("retryBtn").classList.remove("hidden");return false}
+  return saveNow();
 }
-$("retryBtn").onclick=()=>commit(()=>{});
+// save; if the file is busy (OneDrive uploading, open in Excel, preview pane), keep trying by itself every 10 s – the changes stay in the page meanwhile
+let retryT=null,retryN=0;
+async function saveNow(){
+  clearTimeout(retryT);retryT=null;
+  try{await writeExcel();pendingSave=false;retryN=0;setSync(`Saved to ${fileH.name} at ${new Date().toTimeString().slice(0,5)}`,"ok");$("retryBtn").classList.add("hidden");return true}
+  catch(e){console.error(e);pendingSave=true;retryN++;
+    setSync(retryN<3?"Saving… the Excel file is busy (OneDrive may be syncing) – trying again automatically":"Still not saved – close the Excel file if it's open (also the File Explorer preview). Trying again every 10 s","warn");
+    $("retryBtn").classList.remove("hidden");retryT=setTimeout(()=>{if(pendingSave)saveNow()},retryN<3?4000:10000);return false}
+}
+$("retryBtn").onclick=()=>saveNow();
 // new team: an empty tracker Excel with the usual columns, dropdown lists (Choices) and the team name (Settings)
 const CHOICES0=JSON.parse(JSON.stringify(CHOICES));   // the built-in lists, before any team's Choices sheet is read
 async function createTracker(dir,bu){const wb=XLSX.utils.book_new();const CH=CHOICES0;
