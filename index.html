@@ -720,7 +720,7 @@ function luHTML(i){
 function cardHTML(i){
   const sv=SEV_SHORT[i.severity],a=actionOf(i),ph=(i.photos||[])[0];
   return `<div class="kc" draggable="true" data-id="${esc(i.id)}">
-    <div class="kt"><span class="id">${esc(String(i.id).replace(/^[A-Za-z]+-\d{4}-/,""))}</span><span class="tags">${i.waiver==="Requested"&&isOpen(i)?'<span class="tag wv">Waiver pending</span>':""}${overdue(i)?'<span class="tag stale">8D overdue</span>':""}${sv?`<span class="tag ${sv}" title="${esc(i.severity)}">${sv}</span>`:""}</span></div>
+    <div class="kt"><span class="id">${esc(String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,""))}</span><span class="tags">${i.waiver==="Requested"&&isOpen(i)?'<span class="tag wv">Waiver pending</span>':""}${overdue(i)?'<span class="tag stale">8D overdue</span>':""}${sv?`<span class="tag ${sv}" title="${esc(i.severity)}">${sv}</span>`:""}</span></div>
     ${ph?`<div class="kmore"><img class="kth" data-photo="${esc(ph)}" alt="Photo of ${esc(i.id)}">${i.photos.length>1?`<b>+${i.photos.length-1}</b>`:""}</div>`:""}
     <div class="kbody"><div style="min-width:0"><div class="kp">${esc(i.partDesc||"(no description)")}</div>
       <div class="km">${esc(i.partNo||"No P/N")}${i.supplier?" · "+esc(String(i.supplier).replace(/\s*,\s*/g,", ")):""}</div>
@@ -773,7 +773,7 @@ function renderBoard(list){
 }
 async function moveStatus(id,st){
   const i=issues.find(x=>x.id===id);if(!i||i.status===st)return;
-  let act=actionForStatus(st);if(act===null){act=await choose(`Who does the rework for ${String(i.id).replace(/^[A-Za-z]+-\d{4}-/,"")} ${i.partDesc||""}?`,CHOICES.actionOn,i.actionOn||"Us");if(act===null){render();return}}
+  let act=actionForStatus(st);if(act===null){act=await choose(`Who does the rework for ${String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,"")} ${i.partDesc||""}?`,CHOICES.actionOn,i.actionOn||"Us");if(act===null){render();return}}
   const o=Object.assign({},i,{status:st,actionOn:act});if(st==="Closed"&&!o.closedDate)o.closedDate=todayISO();
   const d=new Date();o.timeline=(String(o.timeline||"").trim()?String(o.timeline).trim()+"\n":"")+`${p2(d.getMonth()+1)}/${p2(d.getDate())} Status changed to ${st}`;
   const ok=await commit(()=>{const ix=issues.findIndex(x=>x.id===id);if(ix>=0)issues[ix]=o});
@@ -941,7 +941,7 @@ function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.pa
     <div class="f" style="grid-column:1/-1"><label for="tk_pic">PIC</label><input id="tk_pic" list="tk_pics2" value="${esc(T.pic||"")}" placeholder="Who is in charge"><datalist id="tk_pics2">${[...new Set(tasks.map(t=>t.pic).filter(Boolean))].map(p=>`<option value="${esc(p)}">`).join("")}</datalist></div>
     <div class="f"><label for="tk_due">Due date</label><input id="tk_due" type="date" value="${esc(T.due)}"></div>
     <div class="f"><label for="tk_doneDate">Done date</label><input id="tk_doneDate" type="date" value="${esc(T.doneDate)}"></div>
-    <div class="f" style="grid-column:1/-1"><label for="tk_issue">Related issue (optional)</label><input id="tk_issue" list="tk_issues" value="${esc(T.issue)}" placeholder="e.g. 012"><datalist id="tk_issues">${issues.map(i=>`<option value="${esc(String(i.id).replace(/^[A-Za-z]+-\d{4}-/,""))}">${esc(i.partDesc||"")}</option>`).join("")}</datalist></div>
+    <div class="f" style="grid-column:1/-1"><label for="tk_issue">Related issue (optional)</label><input id="tk_issue" list="tk_issues" value="${esc(T.issue)}" placeholder="e.g. 012"><datalist id="tk_issues">${issues.map(i=>`<option value="${esc(String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,""))}">${esc(i.partDesc||"")}</option>`).join("")}</datalist></div>
     <div class="f" style="grid-column:1/-1"><label for="tk_location">Where the file is saved (folder path or link)</label><input id="tk_location" value="${esc(T.location)}" placeholder="e.g. OneDrive > VQA > 8D > DSBJ, or paste a link"></div>
     <div class="f" style="grid-column:1/-1"><label>Files</label><div id="tk_files"></div><label class="btn small" for="tk_up" style="align-self:flex-start">Add files…</label><input id="tk_up" type="file" multiple class="hidden"><span class="days">Copied into the "task_files" folder next to your tracker Excel.</span></div>
     <div class="f" style="grid-column:1/-1"><label for="tk_note">Note</label><textarea id="tk_note" rows="8" style="min-height:180px">${esc(T.note)}</textarea></div></div>
@@ -1004,7 +1004,7 @@ function renderPerf(){const el=$("perf");if(!el)return;
     const rows=mm.filter(x=>x.i<=lastM).map(x=>{open+=x.f-x.c;return `<tr><td>${x.n}</td><td>${x.f}</td><td>${x.c}</td><td>${Math.max(0,open)}</td><td>${rate(x.c,x.f)}</td><td>${x.sr}</td></tr>`});
     h+=`<div class="panel"><h3>Monthly table – ${pfYear}</h3>${pfTable(rows,["Month","Found","Closed","Open at month end","Close rate","Critical / Major"])}</div>`}
   else{const L=[...S.found].sort((a,b)=>String(b.dateFound).localeCompare(String(a.dateFound)));
-    h+=`<div class="panel"><h3>Issues found in ${per} (${L.length})</h3>${L.length?pfTable(L.map(i=>`<tr class="pfrow" data-id="${esc(i.id)}" tabindex="0"><td>${esc(String(i.id).replace(/^[A-Za-z]+-\d{4}-/,""))}</td><td>${md(i.dateFound)}</td><td style="text-align:left">${esc(trunc(i.partDesc||i.partNo||"",34))}</td><td style="text-align:left">${esc(i.supplier||"–")}</td><td>${esc(i.severity||"–")}</td><td style="text-align:left">${esc(i.status||"")}</td></tr>`),["ID","Found","Part","Supplier","Severity","Status"],[2,3,5]):'<p class="days">No issues found this month.</p>'}</div>`}
+    h+=`<div class="panel"><h3>Issues found in ${per} (${L.length})</h3>${L.length?pfTable(L.map(i=>`<tr class="pfrow" data-id="${esc(i.id)}" tabindex="0"><td>${esc(String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,""))}</td><td>${md(i.dateFound)}</td><td style="text-align:left">${esc(trunc(i.partDesc||i.partNo||"",34))}</td><td style="text-align:left">${esc(i.supplier||"–")}</td><td>${esc(i.severity||"–")}</td><td style="text-align:left">${esc(i.status||"")}</td></tr>`),["ID","Found","Part","Supplier","Severity","Status"],[2,3,5]):'<p class="days">No issues found this month.</p>'}</div>`}
   const byC=pfGroup(S.found,"customer"),byS=pfGroup(S.found,"supplier");
   h+=`<div class="charts pf2"><div class="panel"><h3>By customer – ${per}</h3>${byC.length?pfTable(byC.map(([k,v])=>`<tr><td>${esc(k)}</td><td>${v.f}</td><td>${v.f-v.o}</td><td>${v.o}</td><td>${rate(v.f-v.o,v.f)}</td></tr>`),["Customer","Found","Closed","Open","Close rate"]):'<p class="days">No issues.</p>'}</div>
     <div class="panel"><h3>Top suppliers – ${per}</h3>${byS.length?pfTable(byS.slice(0,8).map(([k,v],n)=>`<tr><td>${n+1}. ${esc(k)}</td><td>${v.f}</td><td>${v.o}</td><td>${S.found.length?Math.round(v.f/S.found.length*100)+"%":"–"}</td></tr>`),["Supplier","Issues","Open","Share"]):'<p class="days">No issues.</p>'}</div></div>`;
@@ -1680,7 +1680,7 @@ function addIssueSlides(pres,list,opts,assets){
         tb(s,l,{x:x+0.12,y:1.14,w:1.5,h:0.22,fontSize:9.5,color:SUB,valign:"middle"})});
       const hdr=["ID","Model","Part / P/N","Vendor","Issue","Status"].map(t=>({text:t,options:{bold:true,color:"FFFFFF",fill:{color:NAVY}}}));
       const rows=chunks[p].map(i=>{
-        return [{text:String(i.id).replace(/^[A-Za-z]+-\d{4}-/,""),options:{bold:true}},{text:i.project||"—"},{text:trunc(i.partDesc,22)+"\n"+(i.partNo||"")},{text:i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"—"},{text:trunc(i.description,320)},
+        return [{text:String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,""),options:{bold:true}},{text:i.project||"—"},{text:trunc(i.partDesc,22)+"\n"+(i.partNo||"")},{text:i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"—"},{text:trunc(i.description,320)},
           {text:i.status||"—"}]});
       s.addTable([hdr,...rows],{x:0.4,y:1.55,w:9.2,colW:[0.45,0.85,1.5,1.1,3.8,1.5],fontFace:F,fontSize:9,color:INK,border:{type:"solid",pt:0.5,color:LINE},valign:"middle",rowH:[0.36,...chunks[p].map(rowH)],margin:[2,4,2,4]});
       const custs=[...new Set(list.map(i=>i.customer).filter(Boolean))];
@@ -1693,7 +1693,7 @@ function addIssueSlides(pres,list,opts,assets){
   const dOpen=list.filter(isOpen),dList=dOpen.length?dOpen:list;
   if(opts.detail)for(const i of dList){
     const s=pres.addSlide();header(s,`${i.id} | ${opts.week} material issue tracking`);
-    const num=String(i.id).replace(/^[A-Za-z]+-\d{4}-/,"");
+    const num=String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,"");
     s.addShape(pres.shapes.RECTANGLE,{x:0.4,y:0.76,w:0.62,h:0.36,fill:{color:NAVY},line:{color:NAVY}});
     tb(s,num,{x:0.4,y:0.76,w:0.62,h:0.36,fontSize:14,bold:true,color:"FFFFFF",align:"center",valign:"middle"});
     const cl=!isOpen(i);
@@ -1774,7 +1774,7 @@ $("expOneBtn").onclick=async()=>{
 /* ---------- one-sentence text summary ---------- */
 function sentence(i){
   const sv=i.severity?` · ${i.severity}`:"";
-  const head=`${String(i.id).replace(/^[A-Za-z]+-\d{4}-/,"")} ${trunc(i.partDesc||"Issue",30)} (${[i.partNo,i.supplier].filter(Boolean).join(" · ")||"no P/N"}${sv})`;
+  const head=`${String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,"")} ${trunc(i.partDesc||"Issue",30)} (${[i.partNo,i.supplier].filter(Boolean).join(" · ")||"no P/N"}${sv})`;
   const l=lastLine(i);const m=l.match(/^(\S*\d\S*)\s+(.*)$/);
   const latest=trunc((m?m[2]:l).replace(/[.;\s]+$/,""),110), when=m?m[1]:"";
   const what=trunc(String(i.description||"").split(/(?<=[.;])\s/)[0].replace(/[.;:\s]+$/,""),80);
@@ -2526,7 +2526,7 @@ function wrBuild(inp){
   if(vl!==null&&vl>=S.slide1.vlrrTarget)check(false,`VLRR ${fmtG(vl)}% is over target (${fmtG(S.slide1.vlrrTarget)}%)`);
   const worst=(...k)=>{const o=["green","yellow","red"],v=k.map(x=>o.indexOf(String((s1.results[x]||[])[2]||"").toLowerCase())).filter(x=>x>=0);const m=v.length?Math.max(...v):0;return o[m][0].toUpperCase()+o[m].slice(1)};
   const gvqa={site:S.site,week,summary,npiStatus:worst("cp","a19"),mpStatus:worst("quality","js"),ca:iq?iq.ca:null,kpi:issueKpis(iq?iq.rej:null),issueLines:gvqaIssueLines(issues),js:jsr?jsr.gv:null,allIssues:issues,per:iq?iq.per:null,mil:iq?iq.rej:null,rejBy:iq?iq.rejRw:null,ngReason:inp.ngReason??"cosmetic",vlrr:vl,
-    overdue:issues.filter(overdue).length,overdueIds:issues.filter(overdue).map(i=>String(i.id).replace(/^[A-Za-z]+-\d{4}-/,"")+" "+trunc(i.partDesc||"",30)).join(", "),
+    overdue:issues.filter(overdue).length,overdueIds:issues.filter(overdue).map(i=>String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,"")+" "+trunc(i.partDesc||"",30)).join(", "),
     newMajor:issues.filter(i=>(i.severity==="Critical"||i.severity==="Major")&&i.dateFound&&i.dateFound>=wkStartISO()&&i.dateFound<=wkEndISO()).map(i=>`${trunc(i.partDesc||i.partNo||i.id,30)} (${i.severity})`),jsParas:jsr?bus(S.js).map(b=>String(jsr.paragraphs[b]||"").replace(/^Based on the review of\s+/i,"")).filter(Boolean).join(" "):""};
   return {pres,summary,checks,overall:s1.overall,iq,jsr,gvqa};
 }
@@ -2628,7 +2628,7 @@ function gvqaIssueLines(list){
     idCmp).map(i=>{
     const d=String(i.description||"").replace(/\s+/g," ").trim();const first=(d.match(/^.*?[.;](?=\s|$)/)||[d])[0].replace(/[.;]$/,"");
     const meta=[i.partNo,i.supplier?String(i.supplier).replace(/\s*,\s*/g,", "):"",i.severity].filter(Boolean).join(" · ");
-    const head=[String(i.id).replace(/^[A-Za-z]+-\d{4}-/,""),trunc(i.partDesc||"",40)].filter(Boolean).join(" ");
+    const head=[String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,""),trunc(i.partDesc||"",40)].filter(Boolean).join(" ");
     return `• ${head}${meta?` (${meta})`:""}${first?` – ${trunc(first,120)}`:""}${i.status?`; ${i.status}`:""}`})}
 // Month column on the score sheet = average of this month's weekly values, from the first report week of the month up to this week.
 // A week belongs to the month its Thursday falls in (ISO weeks).
@@ -2708,7 +2708,7 @@ async function gvqaNpiReadiness(G,D,site,done,miss){
   const lost=[];
   const w0=wkStartISO(),w1=wkEndISO();
   for(const i of (D.allIssues||[]).filter(inWeekSet)){   // each of this week's issues once: Total +1, Done +1 if closed
-    const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^[A-Za-z]+-\d{4}-/,""));continue}r.t++;if(!isOpen(i))r.d++}
+    const r=modelHit(i.project)||acctHit(i.customer);if(!r){lost.push(String(i.id).replace(/^[A-Za-z0-9]+-\d{4}-/,""));continue}r.t++;if(!isOpen(i))r.d++}
   // + IQC reject lots of the week, per IQC project (counted as done, like MIL on the slides)
   const lotTxt=[];for(const [pn,n] of Object.entries(D.rejBy||{})){if(!n)continue;const r=modelHit(pn)||acctHit(pn);if(!r){miss.push(`NPI readi.: no row for IQC project ${pn} (${n} reject lots)`);continue}r.t+=n;r.d+=n;lotTxt.push(`${pn} ${n} → ${r.model||r.acct}`)}
   for(const r of rows){G.num(sh,P+r.n,r.t);G.num(sh,Q+r.n,r.d);G.num(sh,R+r.n,r.t?pyRound(r.d/r.t,4):0)}
