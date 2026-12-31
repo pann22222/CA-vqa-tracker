@@ -942,7 +942,13 @@ function tkOpen(id){const t=tasks.find(x=>x.id===id);if(!t)return;tkEdit=JSON.pa
   $("tkSave").onclick=async()=>{["title","type","pic","status","due","doneDate","issue","location","note"].forEach(k=>T[k]=$("tk_"+k).value.trim());if(!T.title){$("tk_title").focus();return}
     if(T.status==="Done"&&!T.doneDate)T.doneDate=todayISO();if(T.status!=="Done")T.doneDate="";
     const ok=await commit(()=>{const i=tasks.findIndex(x=>x.id===T.id);if(i>=0)tasks[i]=T;else tasks.push(T)});close();toast(ok?"Task saved":"Saved here, not in Excel yet");render()};
-  $("tkDel").onclick=async()=>{if(!(await ask(`Delete the task "${T.title||"(no title)"}"? Its files stay in the task_files folder – use ⋯ → Clean up unused files to remove them.`)))return;await commit(()=>{tasks=tasks.filter(x=>x.id!==T.id)});close();render()};
+  $("tkDel").onclick=async()=>{const nm=T.title||"(no title)",fl=(T.files||[]).filter(f=>!tasks.some(x=>x.id!==T.id&&(x.files||[]).includes(f)));let rmFiles=false;
+    if(fl.length){const A=`Delete task + ${fl.length} file${fl.length===1?"":"s"}`,B="Delete task, keep files";
+      const v=await choose(`Delete the task "${nm}"? It has ${fl.length} file${fl.length===1?"":"s"} in the task_files folder: ${fl.map(f=>f.replace(/^T\d+_/,"")).join(", ")}`,[A,B]);if(!v)return;rmFiles=v===A}
+    else if(!(await ask(`Delete the task "${nm}"?`)))return;
+    const ok=await commit(()=>{tasks=tasks.filter(x=>x.id!==T.id)});
+    let del=0;if(rmFiles){try{const d=await tkFilesDir();for(const f of fl){try{await d.removeEntry(f);del++}catch(e){}}}catch(e){}}
+    close();render();toast((ok?"Task deleted":"Task deleted here – will save to Excel as soon as the file is free")+(rmFiles?` · ${del} file${del===1?"":"s"} deleted`:""))};
   $("tkDlg").classList.add("open");setTimeout(()=>$("tk_title").focus(),30)}
 
 
