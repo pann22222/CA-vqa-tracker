@@ -1330,6 +1330,7 @@ const JS={list:null,sel:null,cache:{},pend:{},bu:"All",grp:"",age:"",quick:"",q:
 const jsKey=v=>String(v??"").replace(/^'/,"").trim().toUpperCase();
 const jsBlank=v=>{const t=String(v??"").trim().toLowerCase();return !t||["nan","na","n/a","#n/a","-","--","none","null"].includes(t)};
 const jsMoney=v=>"$"+Math.round(v||0).toLocaleString();
+const jsN=a=>new Set(a.map(r=>r.k)).size;   // items on the JS page = different part numbers
 async function jsFiles(root,word){const out=[];const add=async(d,y)=>{for await(const [n,h] of d.entries()){if(h.kind!=="file"||!wrIsData(n)||n.startsWith("~$")||!n.toUpperCase().includes(word))continue;const w=wrFileWeek(n);if(w!==null)out.push({y,w,n,h})}};
   const yrs=[];for await(const [n,h] of root.entries())if(h.kind==="directory"&&/^(19|20)\d\d$/.test(n.trim()))yrs.push([+n.trim(),h]);
   for(const [y,h] of yrs)await add(h,y);await add(root,isoYear(new Date()));
@@ -1373,13 +1374,13 @@ function jsDraw(D){secNav();const el=$("secJs"),busAll=[...new Set(D.rows.filter
   el.innerHTML=`<div class="js-h"><h2>${esc(teamBU)} JS stock – Week ${D.f.w}</h2><span class="days">From ${esc(wrDir.js.name)} › ${esc(D.f.n)}${D.prev?` · compared with ${esc(D.prev.n)}`:" · no older file to compare"} &nbsp;<select id="jsWk" aria-label="Week">${yrs}</select></span></div>
   <div class="js-tabs">${["All",...busAll].map(b=>`<button class="btn small" data-bu="${esc(b)}" aria-pressed="${JS.bu===b}">${b==="All"?"All BUs":esc(b)}</button>`).join("")}<span style="flex:1"></span>${D.pics?`<button class="btn small" id="jsPicBtn" aria-expanded="${JS.pic}">Weekly report picture ${JS.pic?"▴":"▾"}</button>`:""}</div>
   ${JS.pic&&D.pics?`<div class="panel" style="margin-bottom:12px">${(JS.bu==="All"?busAll:[JS.bu]).filter(b=>D.pics[b]).map(b=>`<h3 style="margin:4px 0 6px">${esc(b)}</h3><img src="${D.pics[b].url}" alt="JS stock picture for ${esc(b)}" style="width:100%;height:auto;border:1px solid var(--line);border-radius:6px"><p class="days" style="margin:6px 0 14px">${esc(D.paras[b]||"")}</p><a class="btn small" download="${esc(teamBU)}_JS_${esc(b)}_WK${D.f.w}.png" href="${D.pics[b].url}" style="margin-bottom:12px">Save picture</a>`).join("")}</div>`:""}
-  <div class="js-read"><div><b>${jsMoney(sum(cur))}</b><span>Amount on hold</span></div><div><b>${cur.length.toLocaleString()}</b><span>Items · ${pcs(cur).toLocaleString()} pcs</span></div>${tile("old",oldR.length,`Over ${D.old} days · ${jsMoney(sum(oldR))}`,oldR.length)}${tile("soon",soon.length,`Pass ${D.old} d within ${D.soon} d`)}${tile("noact",na.length,`No action · ${jsMoney(sum(na))}`,na.length)}</div>
+  <div class="js-read"><div><b>${jsMoney(sum(cur))}</b><span>Amount on hold</span></div><div><b>${jsN(cur).toLocaleString()}</b><span>Items (P/N) · ${pcs(cur).toLocaleString()} pcs</span></div>${tile("old",jsN(oldR),`Over ${D.old} days · ${jsMoney(sum(oldR))}`,oldR.length)}${tile("soon",jsN(soon),`Pass ${D.old} d within ${D.soon} d`)}${tile("noact",jsN(na),`No action · ${jsMoney(sum(na))}`,na.length)}</div>
   <div class="js-prio"><div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px"><b>Stock priority</b><span class="days">Old = over ${D.old} days · High = ${jsMoney(D.high)} or more</span></div>
     <div class="js-bar">${G.filter(x=>x.amt>0).map(x=>`<button data-g="${x.i}" style="flex:${x.amt} 1 0;background:${x.g[2]};${x.i===3?"color:#333":""}" aria-label="${x.g[0]} ${Math.round(x.amt/tot*100)}%">${x.amt/tot>.06?Math.round(x.amt/tot*100)+"%":""}</button>`).join("")}</div>
-    <div class="js-leg">${G.map(x=>`<button data-g="${x.i}" aria-pressed="${JS.grp===String(x.i)}" style="--c:${x.g[2]}"><b>${x.i+1} · ${x.g[0]}</b><span class="days">${x.g[1]}</span><span><b>${jsMoney(x.amt)}</b> (${Math.round(x.amt/tot*100)}%)</span><span class="days">${x.a.length} items · <span class="${x.i<2&&x.a.some(r=>r.noAct)?"jred":""}">${x.a.filter(r=>r.noAct).length} no action</span></span></button>`).join("")}</div>
-    <div class="js-age"><span class="days">Stock age:</span>${JSA.map((a,i)=>{const z=cur.filter(r=>r.ag===i);return `<button class="btn small" data-a="${i}" aria-pressed="${JS.age===String(i)}">${a[2]} · ${jsMoney(sum(z))} · ${z.length}</button>`}).join("")}${cur.some(r=>r.ag<0)?`<button class="btn small" data-a="-1" aria-pressed="${JS.age==="-1"}">No date · ${cur.filter(r=>r.ag<0).length}</button>`:""}</div></div>
+    <div class="js-leg">${G.map(x=>`<button data-g="${x.i}" aria-pressed="${JS.grp===String(x.i)}" style="--c:${x.g[2]}"><b>${x.i+1} · ${x.g[0]}</b><span class="days">${x.g[1]}</span><span><b>${jsMoney(x.amt)}</b> (${Math.round(x.amt/tot*100)}%)</span><span class="days">${jsN(x.a)} items · <span class="${x.i<2&&x.a.some(r=>r.noAct)?"jred":""}">${jsN(x.a.filter(r=>r.noAct))} no action</span></span></button>`).join("")}</div>
+    <div class="js-age"><span class="days">Stock age:</span>${JSA.map((a,i)=>{const z=cur.filter(r=>r.ag===i);return `<button class="btn small" data-a="${i}" aria-pressed="${JS.age===String(i)}">${a[2]} · ${jsMoney(sum(z))} · ${jsN(z)}</button>`}).join("")}${cur.some(r=>r.ag<0)?`<button class="btn small" data-a="-1" aria-pressed="${JS.age==="-1"}">No date · ${cur.filter(r=>r.ag<0).length}</button>`:""}</div></div>
   <div class="js-f"><input type="search" id="jsQ" placeholder="Search part, description, supplier, invoice, note…" aria-label="Search" value="${esc(JS.q)}">
-    <select id="jsSt" aria-label="Which parts"><option value="cur"${JS.st==="cur"?" selected":""}>Current stock</option><option value="rm"${JS.st==="rm"?" selected":""}>Removed this week (${rmN.length})</option><option value="all"${JS.st==="all"?" selected":""}>Both</option></select>
+    <select id="jsSt" aria-label="Which parts"><option value="cur"${JS.st==="cur"?" selected":""}>Current stock</option><option value="rm"${JS.st==="rm"?" selected":""}>Removed this week (${jsN(rmN)})</option><option value="all"${JS.st==="all"?" selected":""}>Both</option></select>
     <select id="jsFa" aria-label="Action"><option value="">Any action</option><option value="no"${JS.fa==="no"?" selected":""}>No action recorded</option><option value="yes"${JS.fa==="yes"?" selected":""}>Has action</option></select>
     <button class="btn" id="jsXl">Excel</button></div>
   <div class="js-tw"><table class="js-t"><thead><tr><th>★</th>${C.map(c=>`<th data-c="${c[0]}"${JS.sort&&JS.sort.c===c[0]?` aria-sort="${JS.sort.d>0?"ascending":"descending"}"`:""}>${c[1]}</th>`).join("")}<th>Note</th></tr></thead><tbody>
@@ -2192,7 +2193,7 @@ function jsPrepare(rows,J,today){
   return out;
 }
 const bus=J=>Object.values(J.plantToBu);
-function jsTable1(df,J){const t={};bus(J).forEach(b=>{const g=df.filter(r=>r.BU===b);t[b]={ITEM_COUNT:g.length,AMOUNT:sum(g,r=>r.amt)}});return t}
+function jsTable1(df,J){const t={};bus(J).forEach(b=>{const g=df.filter(r=>r.BU===b);t[b]={ITEM_COUNT:jsPn(g),AMOUNT:sum(g,r=>r.amt)}});return t}   // items = number of different part numbers
 function jsT1(cur,last,J){const a=jsTable1(cur,J),b=jsTable1(last,J),t={};
   bus(J).forEach(bu=>{const ch=a[bu].AMOUNT-b[bu].AMOUNT;t[bu]={ITEM_COUNT:a[bu].ITEM_COUNT,LAST_ITEM_COUNT:b[bu].ITEM_COUNT,AMOUNT:pyRound(a[bu].AMOUNT),LAST_AMOUNT:pyRound(b[bu].AMOUNT),INVENTORY_CHANGE:pyRound(ch)}});return t}
 const keyCmp=(a,b)=>(typeof a==="number"&&typeof b==="number")?a-b:pyCmp(String(a),String(b));
@@ -2224,15 +2225,16 @@ function median(a){const s=[...a].sort((x,y)=>x-y);if(!s.length)return NaN;const
 function jsPriority(df,J){const lim=J.highAmount!==null&&J.highAmount!==undefined?J.highAmount:(df.length?median(df.map(r=>r.amt)):0);
   return {d:df.map(r=>{const old=!isNA(r.DAYS)&&r.DAYS>J.oldDays,high=r.amt>=lim;return {...r,HAS_ACTION:df.hasAction!==false&&_clean(r.action)!=="",GROUP:old&&high?"1 High":(!old&&high?"2 Medium":(old&&!high?"3 Low value":"4 Normal"))}}),limit:lim}}
 function _trend_word(chg,last){if(!last)return chg>0?"new":"almost unchanged";const pct=chg/last;if(Math.abs(pct)<0.02)return "almost unchanged";const w=pct>0?"up":"down";if(Math.abs(pct)<0.10)return `${w} slightly (${fmtPct(pct,0,true)})`;return `${w} ${fmtPct(Math.abs(pct))}`}
-// "items" = lines in the JS file (one part no. can have several lines); removed parts count their lines from last week
-const jsLines=(arr,last)=>Math.trunc(sum(arr,r=>last?r.ITEMS_LAST:r.ITEMS));
+// "items" = part numbers (one P/N can have several rows in the file, it still counts as 1 item)
+const jsPn=rows=>new Set(rows.filter(r=>!isNA(r.part)).map(r=>String(r.part).trim().toUpperCase())).size;
+const jsLines=(arr,last)=>arr.filter(r=>(last?r.ITEMS_LAST:r.ITEMS)>0).length;   // arr = per-P/N rows from jsDrivers
 function jsSummaryQA(t1,bu,d,df,J){
   const plural=(n,w="item")=>`${n} ${w}${n!==1?"s":""}`;
   const amtNow=t1[bu].AMOUNT,amtLast=t1[bu].LAST_AMOUNT,ch=amtNow-amtLast;
-  const nNow=sum(d,r=>r.ITEMS),nLast=sum(d,r=>r.ITEMS_LAST),qNow=sum(d,r=>r.QTY),qLast=sum(d,r=>r.QTY_LAST);
+  const nNow=jsLines(d),nLast=jsLines(d,true),qNow=sum(d,r=>r.QTY),qLast=sum(d,r=>r.QTY_LAST);
   const rem=d.filter(r=>r.STATUS==="Removed"),nw=d.filter(r=>r.STATUS==="New"),chg=d.filter(r=>r.STATUS==="Changed");
   const groups=[["removed",rem,-sum(rem,r=>r.AMOUNT_LAST)],["added",nw,sum(nw,r=>r.AMOUNT)],["changed in QTY/price",chg,sum(chg,r=>r.CHANGE)]];
-  const cnt=g=>{const n=jsLines(g[1],g[0]==="removed"),p=g[1].length;return plural(n)+(p!==n?` (${plural(p,"part no.").replace("part no.s","part nos.")})`:"")};
+  const cnt=g=>plural(g[1].length);
   const moved=groups.filter(g=>g[1].length&&pyRound(g[2])!==0);
   const biggest=moved.length?Math.max(...moved.map(g=>Math.abs(g[2]))):0;
   const balanced=!!biggest&&Math.abs(ch)<J.balanceShare*biggest;
@@ -2296,7 +2298,7 @@ function jsSentenceDetail(t1,drv,J){
 }
 function jsParagraph(t1,bu,d,J,weekLabel){
   const wk=weekLabel,lastList=J.lastListLabel||"last week's list";const ch=t1[bu].INVENTORY_CHANGE,last=t1[bu].LAST_AMOUNT;const pct=last?ch/last:(ch?1:0);
-  const itemsNow=Math.trunc(sum(d,r=>r.ITEMS)),itemsLast=Math.trunc(sum(d,r=>r.ITEMS_LAST));
+  const itemsNow=jsLines(d),itemsLast=jsLines(d,true);
   const nw=d.filter(r=>r.STATUS==="New"),rem=d.filter(r=>r.STATUS==="Removed"),chg=d.filter(r=>r.STATUS==="Changed");
   const newAmt=sum(nw,r=>r.AMOUNT),remAmt=sum(rem,r=>r.AMOUNT_LAST),upAmt=sum(chg.filter(r=>r.CHANGE>0),r=>r.CHANGE),downAmt=-sum(chg.filter(r=>r.CHANGE<0),r=>r.CHANGE);
   const withItems=d.filter(r=>r.ITEMS>0);const avg=withItems.length?sum(withItems,r=>r.AMOUNT)/withItems.length:0;
@@ -2545,7 +2547,7 @@ function jsPictures(t1,cur,drv,J){
     const nTop=Math.max(Math.min(J.topSmall,df.length),1);let row1=Math.max(hTop(nTop),2.02+J.priorityTop*0.46+0.05),row2=hDrv(J.driverN);
     let H=2*M+H_SUM+G+row1+G+row2,W;if(H*ratio>=13.333)W=H*ratio;else{W=13.333;const ex=W/ratio-H;row1+=ex/2;row2+=ex/2;H=W/ratio}
     const c=new MCanvas(W,H,DPI),inner=W-2*M;
-    drawSummaryJS(c,t1,bu,buColor,M,M,inner,H_SUM,[sum(d,r=>r.QTY),sum(d,r=>r.QTY_LAST)],sum(d,r=>r.ITEMS_LAST),{n:jsLines(d.filter(r=>r.STATUS==="Removed"),true),amt:sum(d.filter(r=>r.STATUS==="Removed"),r=>r.AMOUNT_LAST)});
+    drawSummaryJS(c,t1,bu,buColor,M,M,inner,H_SUM,[sum(d,r=>r.QTY),sum(d,r=>r.QTY_LAST)],jsLines(d,true),{n:jsLines(d.filter(r=>r.STATUS==="Removed"),true),amt:sum(d.filter(r=>r.STATUS==="Removed"),r=>r.AMOUNT_LAST)});
     const y1=M+H_SUM+G,sumW=inner*0.22,left=inner-G-sumW,w1=left*0.32,w2=left-G-w1;
     drawTopJS(c,df,buColor,M,y1,w1,row1,d,J);drawPriorityJS(c,df,M+w1+G,y1,w2,row1,J);
     const y2=y1+row1+G;drawDriversJS(c,d,t1,bu,M,y2,left,row2,J);drawNeedsJS(c,df,M+left+G,y1,sumW,row1+G+row2,t1,bu,d,J);
@@ -2601,7 +2603,7 @@ function drawPriorityJS(c,df,x,y,w,h,J){
     if(sw>0){c.rect(left,y+0.58,Math.max(sw-0.02,0.01),0.42,col);if(sw>0.40)c.text(left+sw/2,y+0.79,fmtPct(amt/total),{fontsize:8.5,weight:"bold",ha:"center",color:(name==="High"||name==="Low value")?"white":JSC.INK})}left+=sw});
   const gap=0.18,cw=(w-0.30-3*gap)/4;
   JS_GROUPS.forEach(([name,desc,col,tcol],k)=>{const cx=x+0.15+k*(cw+gap);const g=nlargest(d.filter(r=>r.GROUP.slice(2)===name),1e9,r=>r.amt);
-    const amt=sum(g,r=>r.amt),n=g.length,pcs=pyRound(sum(g,r=>r.qty));
+    const amt=sum(g,r=>r.amt),n=jsPn(g),pcs=pyRound(sum(g,r=>r.qty));
     c.rect(cx,y+1.20-0.065,0.13,0.13,col);c.text(cx+0.20,y+1.20,`${k+1}  ${name}`,{fontsize:8,weight:"bold",color:tcol});c.text(cx+0.20,y+1.37,desc,{fontsize:5.8,color:JSC.INK2});
     c.text(cx,y+1.58,`${_fmt(amt)}  (${fmtPct(amt/total)})`,{fontsize:7.6,weight:"bold",color:JSC.INK});c.text(cx,y+1.74,`${n} item${n!==1?"s":""}  ·  ${fmtComma(pcs)} pcs`,{fontsize:6,color:JSC.INK});
     c.rect(cx,y+1.86,cw,0.008,col);if(!g.length){c.text(cx,y+2.05,"No items",{fontsize:6.2,color:JSC.MUTED});return}
@@ -2612,7 +2614,7 @@ function drawPriorityJS(c,df,x,y,w,h,J){
       c.text(cx+cw,ry+0.26,_days_txt(r.DAYS),{fontsize:6.2,weight:"bold",ha:"right",color:(!isNA(r.DAYS)&&r.DAYS>J.oldDays)?JSC.UP_RED_TEXT:JSC.INK})})});
 }
 function drawDriversJS(c,d,t1,bu,x,y,w,h,J){
-  c.card(x,y,w,h);const la=t1[bu].LAST_AMOUNT,ca=t1[bu].AMOUNT;const li=Math.trunc(sum(d,r=>r.ITEMS_LAST)),ci=Math.trunc(sum(d,r=>r.ITEMS));
+  c.card(x,y,w,h);const la=t1[bu].LAST_AMOUNT,ca=t1[bu].AMOUNT;const li=jsLines(d,true),ci=jsLines(d);
   const rem=d.filter(r=>r.STATUS==="Removed"),nw=d.filter(r=>r.STATUS==="New"),chg=d.filter(r=>r.STATUS==="Changed");
   const iw=ci>li?"▲ more":(ci<li?"▼ fewer":"same");const ql=sum(d,r=>r.QTY_LAST),qc=sum(d,r=>r.QTY);const leftW=w*0.68;
   c.text(x+0.15,y+0.22,"Weekly change breakdown",{fontsize:9.5,weight:"bold",color:JSC.INK});
