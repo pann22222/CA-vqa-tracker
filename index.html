@@ -2578,7 +2578,8 @@ function drawTopJS(c,df,buColor,x,y,w,h,d,J){
   c.card(x,y,w,h);c.text(x+0.15,y+0.24,`Top ${J.topSmall} by amount`,{fontsize:9.5,weight:"bold",color:JSC.INK});c.text(x+w-0.15,y+0.24,"Days on hold",{fontsize:6.3,color:JSC.MUTED,ha:"right"});
   const top=nlargest(df,J.topSmall,r=>r.amt);const vmax=Math.max(top.length?Math.max(...top.map(r=>r.amt)):1,1);const barW=w-0.30-2.30;
   const st={};d.forEach(r=>{st[String(r.PART_NO)]=r});const free=h-0.44-0.50,step=Math.max(0.40,free/Math.max(top.length,1));
-  top.forEach((r,k)=>{const ry=y+0.44+k*step+(step-0.40)*0.35;c.text(x+0.15,ry+0.07,_desc_part(r.desc,r.part,30),{fontsize:6.8,color:JSC.INK});
+  top.forEach((r,k)=>{const ry=y+0.44+k*step+(step-0.40)*0.35,dp=_desc_part(r.desc,r.part,30);c.text(x+0.15,ry+0.07,dp,{fontsize:6.8,color:JSC.INK});
+    {const rs=_clean(r.reason);if(rs){const dx=x+0.15+c.measure(dp,6.8,"normal")+0.06,room=x+w-0.75-dx;if(room>0.3)c.text(dx,ry+0.07,"· "+_short(rs,Math.max(4,Math.floor(room/0.045))),{fontsize:6.3,color:JSC.INK2})}}   // reject reason after the part name (blank if none)
     const old=!isNA(r.DAYS)&&r.DAYS>90;c.text(x+w-0.15,ry+0.07,_days_txt(r.DAYS),{fontsize:7.5,weight:"bold",ha:"right",color:old?JSC.UP_RED_TEXT:JSC.INK});
     const bw=Math.max(0.02,barW*r.amt/vmax);c.rect(x+0.15,ry+0.17,bw,0.15,buColor);const p=_pcs(r.qty);
     c.text(x+0.15+bw+0.05,ry+0.245,_fmt(r.amt)+(p?`  (${p})`:""),{fontsize:7.5,weight:"bold",color:JSC.INK});
