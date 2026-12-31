@@ -35,12 +35,9 @@ h1{font-size:20px;font-weight:600;margin:0}
 .pickme{outline:3px solid #f0a020;outline-offset:2px}
 .np-l{font-size:13px;font-weight:600;margin:0 0 6px}#npDlg input[type=date]{border:1px solid var(--line2);border-radius:7px;padding:6px 8px;background:var(--card)}.np-res{background:#e6f1fb;color:#0c447c;border-radius:8px;padding:9px 12px;font-size:14px;margin-bottom:14px}
 .apph{display:flex;align-items:center;gap:10px}.bubig{background:var(--accent-bg);color:var(--accent);font-size:22px;font-weight:700;border-radius:10px;padding:2px 12px;letter-spacing:.5px}.bubig:empty{display:none}
-.mnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:-4px 0 16px}
-.mnav button{display:grid;gap:3px;text-align:left;border:1px solid var(--line2);background:var(--card);border-radius:12px;padding:11px 16px;font:inherit;cursor:pointer;color:var(--ink)}
-.mnav button:hover{border-color:var(--accent)}.mnav button[aria-pressed=true]{border:2px solid var(--accent);background:var(--accent-bg);padding:10px 15px}
-.mnav .mt{display:flex;align-items:center;gap:8px;font-size:17px;font-weight:600}.mnav .mt svg{flex:none;color:var(--sub)}.mnav button[aria-pressed=true] .mt,.mnav button[aria-pressed=true] .mt svg{color:var(--accent)}
-.mnav .ms{font-size:13px;color:var(--sub);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.mnav button[aria-pressed=true] .ms{color:var(--accent)}.mnav .ms .r{color:var(--danger);font-weight:600}
-@media(max-width:640px){.mnav{grid-template-columns:1fr}}
+.mnav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;background:#e6e9ee;border-radius:12px;padding:4px;margin:-4px 0 16px}
+.mnav button{display:flex;align-items:center;justify-content:center;gap:9px;border:0;background:none;border-radius:9px;padding:11px 10px;font:inherit;font-size:17px;color:var(--sub);cursor:pointer}
+.mnav button:hover{background:#d9dde3;color:var(--ink)}.mnav button[aria-pressed=true]{background:var(--accent);color:#fff;font-weight:600}.mnav button svg{flex:none}
 .js-h{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;justify-content:space-between;margin-bottom:10px}.js-h h2{margin:0;font-size:20px}
 .js-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}.js-tabs button[aria-pressed=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
 .js-read{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
@@ -869,7 +866,7 @@ function navSub(k){
   if(k==="lrr"){const it=LR.list&&LR.list[0],d=it&&LR.cache[it.y+"-"+it.w];if(!d||d.err||!d.iq)return "Incoming lot reject rate";let l=0,r=0;d.iq.results.forEach(([,res])=>{if(res.in_lots[d.show]!=null){l+=res.in_lots[d.show];r+=res.rej_lot[d.show]||0}});
     if(!l)return `WK${d.show}`;const p=r/l*100,t=wrS&&wrS.iqc.caTarget;return `<span class="${t!=null&&p>t?"r":""}">${pyFixed(p,2)}%</span> WK${d.show}${t!=null?` · target ${fmtG(t)}%`:""}`}
   return ""}
-function secNav(){$("mnav").innerHTML=[["issues","Issues"],["js","JS stock"],["lrr","LRR"]].map(([k,l])=>`<button data-s="${k}" aria-pressed="${section===k}"><span class="mt"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_IC[k]}</svg>${l}</span><span class="ms">${navSub(k)}</span></button>`).join("");
+function secNav(){$("mnav").innerHTML=[["issues","Issues"],["js","JS stock"],["lrr","LRR"]].map(([k,l])=>`<button data-s="${k}" aria-pressed="${section===k}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${NAV_IC[k]}</svg>${l}</button>`).join("");
   $("mnav").querySelectorAll("button").forEach(b=>b.onclick=()=>{section=b.dataset.s;lsSet("vqaSec",section);render()});
   $("secIssues").classList.toggle("hidden",section!=="issues");$("secJs").classList.toggle("hidden",section!=="js");$("secLrr").classList.toggle("hidden",section!=="lrr");
   $("appTitle").textContent="VQA tracker"}
