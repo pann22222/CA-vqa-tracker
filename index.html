@@ -2780,19 +2780,25 @@ async function gvqaFill(buf,D){
 }
 // newest GVQA file up to the report week -> filled copy named for the report week (same folder)
 async function gvqaRun(dir,week,D){
-  const files=[];for await(const [name,h] of dir.entries())if(h.kind==="file"&&/GVQA.*\.xlsx$/i.test(name)&&!name.startsWith("~$")){const m=/WK\s*(\d+)/i.exec(name);if(m)files.push({name,h,w:+m[1]})}
-  const same=files.filter(f=>f.w===week),older=files.filter(f=>f.w<week);
-  const src=same.length?same.sort((a,b)=>b.name.localeCompare(a.name))[0]:older.sort((a,b)=>b.w-a.w||b.name.localeCompare(a.name))[0];
+  // GVQA files are named like CA_2026_GVQA_WK52_R00.xlsx; the year in the name keeps WK1 of 2027 after WK53 of 2026
+  const yr=reportYear(week),key=(y,w)=>y*100+w,files=[];
+  for await(const [name,h] of dir.entries())if(h.kind==="file"&&/GVQA.*\.xlsx$/i.test(name)&&!name.startsWith("~$")){const m=/WK\s*(\d+)/i.exec(name);if(!m)continue;const ym=/(?:^|[^\d])(20\d\d)(?!\d)/.exec(name);files.push({name,h,w:+m[1],y:ym?+ym[1]:yr})}
+  const K=key(yr,week),same=files.filter(f=>key(f.y,f.w)===K),older=files.filter(f=>key(f.y,f.w)<K);
+  const src=same.length?same.sort((a,b)=>b.name.localeCompare(a.name))[0]:older.sort((a,b)=>key(b.y,b.w)-key(a.y,a.w)||b.name.localeCompare(a.name))[0];
   if(!src)throw new Error(`no GVQA Excel for WK${week} or earlier in "${dir.name}"`);
-  const out=src.w===week?src.name:src.name.replace(/WK\s*\d+/i,"WK"+String(week).padStart(2,"0")).replace(/_R\d+(?=\.xlsx$)/i,"_R00");
+  const out=key(src.y,src.w)===K?src.name:src.name.replace(/WK\s*\d+/i,"WK"+String(week).padStart(2,"0")).replace(/_R\d+(?=\.xlsx$)/i,"_R00").replace(/(^|[^\d])20\d\d(?!\d)/,(m0,p1)=>p1+yr);
   const mw=monthWeeks(week),prev=[],missing=[];
-  for(const w of mw.weeks.filter(w=>w<week)){const f=files.filter(x=>x.w===w).sort((a,b)=>b.name.localeCompare(a.name))[0];if(!f){missing.push(w);continue}
+  for(const w of mw.weeks.filter(w=>w<week)){const f=files.filter(x=>x.w===w&&x.y===yr).sort((a,b)=>b.name.localeCompare(a.name))[0];if(!f){missing.push(w);continue}
     try{const v=await gvqaWeekValues(await (await f.h.getFile()).arrayBuffer(),D.site);if(v)prev.push({w,vals:v.vals,file:f.name});else missing.push(w)}catch(e){missing.push(w)}}
   D={...D,month:{name:mw.name,prev,missing}};
   const r=await gvqaFill(await (await src.h.getFile()).arrayBuffer(),D);
-  let saved=false;try{if(await dir.requestPermission({mode:"readwrite"})==="granted"){const h=await dir.getFileHandle(out,{create:true});const w=await h.createWritable();await w.write(r.buf);await w.close();saved=true}}catch(e){}
+  let saved=false,removed=0;try{if(await dir.requestPermission({mode:"readwrite"})==="granted"){const h=await dir.getFileHandle(out,{create:true});const w=await h.createWritable();await w.write(r.buf);await w.close();saved=true}}catch(e){}
   if(!saved){const url=URL.createObjectURL(new Blob([r.buf],{type:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"}));const a=document.createElement("a");a.href=url;a.download=out;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
-  return {...r,src:src.name,out,saved};
+  else{   // keep only the newest 4 weeks of our GVQA files (plus this month's weeks, needed for the month average); other files are not touched
+    const pat=n=>n.replace(/\d+/g,"#").toUpperCase(),P=pat(out);const mine=files.filter(f=>pat(f.name)===P&&f.name!==out).concat([{name:out,y:yr,w:week}]);
+    const wkKeys=[...new Set(mine.map(f=>key(f.y,f.w)))].sort((a,b)=>b-a),keep=new Set(wkKeys.slice(0,4));mw.weeks.forEach(w=>keep.add(key(yr,w)));
+    for(const f of mine)if(!keep.has(key(f.y,f.w))&&f.name!==out){try{await dir.removeEntry(f.name);removed++}catch(e){}}}
+  return {...r,src:src.name,out,saved,removed};
 }
 async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Excel only
   const err=m=>{$("wrErr").textContent=m};err("");const btn=mode==="xlsx"?$("wrGoX"):$("wrGo"),btnTxt=btn.textContent;
@@ -2826,7 +2832,7 @@ async function wrRun(mode){   // mode "ppt" = PowerPoint only, "xlsx" = GVQA Exc
     let name="";if(mode==="ppt"){const buf=await pptxClean(await r.pres.write({outputType:"arraybuffer"}));name=`${wrS.site}_Weekly_Report_WK${week}.pptx`;
     const url=URL.createObjectURL(new Blob([buf],{type:"application/vnd.openxmlformats-officedocument.presentationml.presentation"}));const a=document.createElement("a");a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),10000)}
     if(mode==="xlsx"){try{const g=await gvqaRun(wrDir.gvqa,week,r.gvqa);
-        r.checks.push([true,`GVQA Excel: ${g.src} → ${g.out} ${g.saved?"(saved in "+wrDir.gvqa.name+")":"(downloaded)"}`]);g.done.forEach(m=>r.checks.push([true,"GVQA "+m]));g.miss.forEach(m=>r.checks.push([false,"GVQA "+m]))}
+        r.checks.push([true,`GVQA Excel: ${g.src} → ${g.out} ${g.saved?"(saved in "+wrDir.gvqa.name+")":"(downloaded)"}${g.removed?` · ${g.removed} old GVQA file${g.removed===1?"":"s"} deleted (keeps the newest 4 weeks)`:""}`]);g.done.forEach(m=>r.checks.push([true,"GVQA "+m]));g.miss.forEach(m=>r.checks.push([false,"GVQA "+m]))}
       catch(e){console.error(e);r.checks.push([false,"GVQA Excel not filled: "+e.message])}
       if(r.jsr===null&&!r.iq)r.checks.push([false,"IQC and JS data missing - only the tracker numbers were filled"])}
     $("wrSummary").value=r.summary;
